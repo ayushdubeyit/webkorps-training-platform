@@ -3,6 +3,7 @@ package com.webkorps.platform.common.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -44,12 +45,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InvalidTrainingDomainException.class)
     public ResponseEntity<ApiError> handleInvalidTrainingDomain(
             InvalidTrainingDomainException ex) {
-        ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
-        return ResponseEntity.badRequest().body(error);
-    }
-
-    @ExceptionHandler(InvalidTaskException.class)
-    public ResponseEntity<ApiError> handleInvalidTask(InvalidTaskException ex) {
         ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
         return ResponseEntity.badRequest().body(error);
     }
