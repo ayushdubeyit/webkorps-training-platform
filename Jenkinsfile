@@ -18,5 +18,18 @@ pipeline {
                 echo 'Source code checkout completed!'
             }
         }
+
+        stage('Backend Build') {
+            steps {
+                echo 'Building Spring Boot backend...'
+
+                dir('backend') {
+                    sh 'mvn -B -DskipTests clean package'
+                }
+
+                echo 'Backend build completed!'
+            }
+        }
+
     }
 }
