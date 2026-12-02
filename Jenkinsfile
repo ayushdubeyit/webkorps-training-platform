@@ -216,6 +216,48 @@ pipeline {
                 echo 'Both Docker images built successfully!'
             }
         }
+        stage('ECR Login') {
+            steps {
+                echo 'Authenticating with Amazon ECR...'
+
+                sh '''
+                    set -eu
+
+                    aws --version
+
+                    aws ecr get-login-password --region us-east-1 \
+                        | docker login \
+                            --username AWS \
+                            --password-stdin \
+                            756536536458.dkr.ecr.us-east-1.amazonaws.com
+                '''
+
+                echo 'ECR authentication successful!'
+            }
+        }
+        stage('Push Images to ECR') {
+            steps {
+                echo 'Tagging and pushing WTP images to ECR...'
+
+                sh '''
+                    set -eu
+
+                    REGISTRY="756536536458.dkr.ecr.us-east-1.amazonaws.com"
+
+                    docker tag wtp-backend:${BUILD_NUMBER} \
+                        ${REGISTRY}/wtp-backend:${BUILD_NUMBER}
+
+                    docker tag wtp-frontend:${BUILD_NUMBER} \
+                        ${REGISTRY}/wtp-frontend:${BUILD_NUMBER}
+
+                    docker push ${REGISTRY}/wtp-backend:${BUILD_NUMBER}
+
+                    docker push ${REGISTRY}/wtp-frontend:${BUILD_NUMBER}
+                '''
+
+                echo 'Both WTP images pushed successfully to ECR!'
+            }
+        }
     }
 
 
