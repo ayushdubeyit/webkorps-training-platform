@@ -198,6 +198,26 @@ pipeline {
         }
     }
 
+    stage('Docker Image Build') {
+        steps {
+            echo 'Building WTP Docker images...'
+
+            sh '''
+                set -e
+
+                docker build \
+                    -t wtp-backend:${BUILD_NUMBER} \
+                    ./backend
+
+                docker build \
+                    -t wtp-frontend:${BUILD_NUMBER} \
+                    ./frontend
+            '''
+
+            echo 'Both Docker images built successfully!'
+        }
+    }
+
     post {
         always {
             archiveArtifacts artifacts: 'backend/target/surefire-reports/**/*.xml', allowEmptyArchive: true
