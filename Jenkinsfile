@@ -183,6 +183,19 @@ pipeline {
                 }
             }
         }
+
+        stage('Frontend Build') {
+            steps {
+                echo 'Building React frontend...'
+
+                dir('frontend') {
+                    sh 'npm ci'
+                    sh 'npm run build'
+                }
+
+                echo 'Frontend build completed!'
+            }
+        }
     }
 
     post {
