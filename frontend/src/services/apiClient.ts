@@ -3,7 +3,8 @@ import { isAccessTokenExpired } from './authToken'
 import { bearerAuthorization, isAuthRequest, readAuthorizationHeader, shouldInvalidateSession } from './authSession.mjs'
 
 function resolveBaseUrl(value?: string) {
-  const base = (value?.trim() || 'http://localhost:8080/api/v1').replace(/\/+$/, '')
+  const defaultBaseUrl = import.meta.env.DEV ? 'http://localhost:8080/api/v1' : '/api/v1'
+  const base = (value?.trim() || defaultBaseUrl).replace(/\/+$/, '')
   if (/\/api\/v1$/i.test(base)) return base
   if (/\/api$/i.test(base)) return `${base}/v1`
   return `${base}/api/v1`
