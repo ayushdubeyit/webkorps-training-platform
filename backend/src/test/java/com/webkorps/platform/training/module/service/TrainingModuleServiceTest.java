@@ -16,6 +16,7 @@ import com.webkorps.platform.training.module.entity.TrainingModuleFile;
 import com.webkorps.platform.training.module.entity.TrainingModuleStatus;
 import com.webkorps.platform.training.module.repository.TrainingModuleFileRepository;
 import com.webkorps.platform.training.module.repository.TrainingModuleRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -25,18 +26,25 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.inOrder;
 
 @ExtendWith(MockitoExtension.class)
 class TrainingModuleServiceTest {
@@ -75,6 +83,94 @@ class TrainingModuleServiceTest {
         assertEquals("Java Basics", response.title());
         assertEquals("Intro", response.description());
         assertEquals(3L, response.createdById());
+        assertEquals(2L, response.domainId());
+    }
+
+    @Test
+    void managerCanListAllModuleStatuses() {
+        var page = new PageImpl<>(List.of(module(11L, TrainingModuleStatus.DRAFT)), PageRequest.of(0, 20), 1);
+        when(moduleRepository.findAll(any(Pageable.class))).thenReturn(page);
+        when(fileRepository.countByModuleId(11L)).thenReturn(2L);
+        var response = service.getManagerModules(0, 20).getContent().getFirst();
+        assertEquals(TrainingModuleStatus.DRAFT, response.status());
+        assertEquals(2L, response.documentCount());
+    }
+
+    @Test
+    void deletingModuleRemovesFileMetadataAndSchedulesObjectCleanup() {
+        TrainingModule module = module(11L, TrainingModuleStatus.PUBLISHED);
+        TrainingModuleFile file = new TrainingModuleFile();
+        file.setStorageKey("training-pdfs/17ac1682-851d-43e8-a624-a5c9ec33dc74.pdf");
+        when(moduleRepository.findById(11L)).thenReturn(Optional.of(module));
+        when(fileRepository.findAllByModuleId(11L)).thenReturn(List.of(file));
+
+        service.deleteModule(11L);
+
+        var order = inOrder(fileRepository, moduleRepository, fileStorageService);
+        order.verify(fileRepository).deleteAll(List.of(file));
+        order.verify(moduleRepository).delete(module);
+        order.verify(fileStorageService).deleteQuietly(file.getStorageKey());
+    }
+
+    @Test
+    void deletingPdfRemovesMetadataAndS3ObjectOnlyAfterCommit() {
+        TrainingModuleFile file = new TrainingModuleFile();
+        file.setStorageKey("training-pdfs/17ac1682-851d-43e8-a624-a5c9ec33dc74.pdf");
+        when(moduleRepository.findById(11L)).thenReturn(Optional.of(module(11L, TrainingModuleStatus.PUBLISHED)));
+        when(fileRepository.findByIdAndModuleId(9L, 11L)).thenReturn(Optional.of(file));
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            service.deletePdf(11L, 9L);
+
+            verify(fileRepository).delete(file);
+            verify(fileStorageService, never()).deleteQuietly(file.getStorageKey());
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
+            verify(fileStorageService).deleteQuietly(file.getStorageKey());
+        } finally {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
+        }
+    }
+
+    @Test
+    void rolledBackPdfDeletionKeepsTheS3Object() {
+        TrainingModuleFile file = new TrainingModuleFile();
+        file.setStorageKey("training-pdfs/17ac1682-851d-43e8-a624-a5c9ec33dc74.pdf");
+        when(moduleRepository.findById(11L)).thenReturn(Optional.of(module(11L, TrainingModuleStatus.PUBLISHED)));
+        when(fileRepository.findByIdAndModuleId(9L, 11L)).thenReturn(Optional.of(file));
+        TransactionSynchronizationManager.initSynchronization();
+
+        try {
+            service.deletePdf(11L, 9L);
+
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(fileStorageService, never()).deleteQuietly(file.getStorageKey());
+        } finally {
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.clearSynchronization();
+            }
+        }
+    }
+
+    @Test
+    void createsDraftWithoutDomainAndSerializesNullDomainFields() {
+        User manager = user(3L, "manager@example.com", UserRole.MANAGER);
+        when(userRepository.findByEmail(manager.getEmail())).thenReturn(Optional.of(manager));
+        when(moduleRepository.save(any(TrainingModule.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.createModule(
+                new TrainingModuleCreateRequest(null, "React", "Frontend technology"), manager.getEmail());
+
+        assertEquals(TrainingModuleStatus.DRAFT, response.status());
+        assertEquals("React", response.title());
+        assertNull(response.domainId());
+        assertNull(response.domainName());
+        verify(domainRepository, never()).findById(any());
     }
 
     @Test
@@ -97,11 +193,58 @@ class TrainingModuleServiceTest {
 
         var response = service.updateModule(11L, new TrainingModuleUpdateRequest(null, " New title ", null));
         assertEquals("New title", response.title());
+        assertEquals(2L, response.domainId());
 
         when(moduleRepository.findById(11L)).thenReturn(Optional.of(module(11L, TrainingModuleStatus.DRAFT)));
         when(domainRepository.findById(999L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class,
                 () -> service.updateModule(11L, new TrainingModuleUpdateRequest(999L, null, null)));
+    }
+
+    @Test
+    void explicitNullDomainClearsLinkButOmittedDomainPreservesIt() {
+        TrainingModule linkedModule = module(11L, TrainingModuleStatus.DRAFT);
+        when(moduleRepository.findById(11L)).thenReturn(Optional.of(linkedModule));
+        when(moduleRepository.save(any(TrainingModule.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var omittedDomainRequest = new TrainingModuleUpdateRequest(null, "Updated title", null);
+        assertFalse(omittedDomainRequest.domainIdProvided());
+        assertEquals(2L, service.updateModule(11L, omittedDomainRequest).domainId());
+
+        var explicitNullRequest = new TrainingModuleUpdateRequest();
+        explicitNullRequest.setDomainId(null);
+        var response = service.updateModule(11L, explicitNullRequest);
+
+        assertTrue(explicitNullRequest.domainIdProvided());
+        assertNull(response.domainId());
+        assertNull(response.domainName());
+    }
+
+    @Test
+    void updateRequestDistinguishesOmittedDomainFromExplicitJsonNull() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        var omitted = objectMapper.readValue("{\"title\":\"Updated\"}", TrainingModuleUpdateRequest.class);
+        var explicitNull = objectMapper.readValue("{\"domainId\":null}", TrainingModuleUpdateRequest.class);
+
+        assertFalse(omitted.domainIdProvided());
+        assertTrue(explicitNull.domainIdProvided());
+        assertNull(explicitNull.domainId());
+    }
+
+    @Test
+    void explicitValidDomainChangeUpdatesExistingModuleRelationship() {
+        TrainingModule linkedModule = module(11L, TrainingModuleStatus.DRAFT);
+        when(moduleRepository.findById(11L)).thenReturn(Optional.of(linkedModule));
+        when(domainRepository.findById(9L)).thenReturn(Optional.of(domain(9L, true)));
+        when(moduleRepository.save(any(TrainingModule.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.updateModule(11L, new TrainingModuleUpdateRequest(9L, null, null));
+
+        assertEquals(9L, response.domainId());
+        assertEquals("Java", response.domainName());
     }
 
     @Test
@@ -123,6 +266,7 @@ class TrainingModuleServiceTest {
     @Test
     void returnsOnlyPublishedModulesAndAppliesPaginationFilters() {
         TrainingModule module = module(11L, TrainingModuleStatus.PUBLISHED);
+        when(domainRepository.existsById(2L)).thenReturn(true);
         when(moduleRepository.findModules(eq(TrainingModuleStatus.PUBLISHED), eq(2L), eq("Java"),
                 any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(module), PageRequest.of(0, 10), 1));

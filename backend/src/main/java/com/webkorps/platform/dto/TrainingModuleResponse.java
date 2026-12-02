@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 public record TrainingModuleResponse(
         Long id,
+        long documentCount,
         Long domainId,
         String domainName,
         String title,

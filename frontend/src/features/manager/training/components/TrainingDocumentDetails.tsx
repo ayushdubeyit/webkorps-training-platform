@@ -35,10 +35,10 @@ export function TrainingDocumentDetails({ document, onClose }: TrainingDocumentD
             {document.uploadedAt && <Detail label="Uploaded at" value={document.uploadedAt} />}
             {'type' in document && <Detail label="Resource type" value={document.type} />}
             {'mimeType' in document && <Detail label="MIME type" value={document.mimeType} />}
-            <Detail label="File availability" value={document.fileReference ? 'Local preview only; not uploaded to a server.' : 'Presentation metadata only; no file attached.'} />
+            <Detail label="File availability" value={document.fileReference ? ('type' in document && document.type === 'VIDEO' ? 'Private S3 video; playback link expires after 10 minutes.' : 'Local preview only; not uploaded to a server.') : 'Presentation metadata only; no file attached.'} />
           </dl>
           <footer className="space-y-2 border-t border-slate-200 px-6 py-4">
-            {document.fileReference && <a href={document.fileReference} target="_blank" rel="noreferrer" className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90">Open local file preview <ExternalLink aria-hidden="true" size={15} /></a>}
+            {document.fileReference && <a href={document.fileReference} target="_blank" rel="noreferrer" className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90">{'type' in document && document.type === 'VIDEO' ? 'Open video' : 'Open local file preview'} <ExternalLink aria-hidden="true" size={15} /></a>}
             <button type="button" onClick={() => dialogRef.current?.close()} className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-primary">Close details</button>
           </footer>
         </div>

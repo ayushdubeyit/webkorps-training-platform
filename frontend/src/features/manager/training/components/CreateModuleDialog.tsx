@@ -5,15 +5,16 @@ import type { TrainingModuleDraft } from '../types/trainingManagement.types'
 interface CreateModuleDialogProps {
   open: boolean
   onClose: () => void
-  onCreate: (draft: TrainingModuleDraft) => void
+  onCreate: (draft: TrainingModuleDraft) => void | Promise<void>
 }
 
-const emptyDraft: TrainingModuleDraft = { name: '', description: '', category: '' }
+const emptyDraft = { name: '', description: '' }
 
 export function CreateModuleDialog({ open, onClose, onCreate }: CreateModuleDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState(emptyDraft)
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -28,17 +29,22 @@ export function CreateModuleDialog({ open, onClose, onCreate }: CreateModuleDial
     dialogRef.current?.close()
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = draft.name.trim()
     const description = draft.description.trim()
-    const category = draft.category.trim()
-    if (!name || !description || !category) {
-      setError('Complete all fields before adding the module.')
+    if (!name) {
+      setError('Enter a technology name before creating the module.')
       return
     }
-    onCreate({ name, description, category })
-    close()
+    setIsSubmitting(true)
+    setError('')
+    try {
+      await onCreate({ name, description })
+      close()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Module could not be created.')
+    } finally { setIsSubmitting(false) }
   }
 
   return (
@@ -48,14 +54,13 @@ export function CreateModuleDialog({ open, onClose, onCreate }: CreateModuleDial
           <div><p className="text-xs font-semibold uppercase tracking-wide text-brand-primary">Training library</p><h2 id="create-module-title" className="mt-1 text-xl font-semibold">Create technology module</h2></div>
           <button type="button" onClick={close} aria-label="Close create module dialog" className="rounded-md p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-brand-primary"><X aria-hidden="true" size={19} /></button>
         </header>
-        <TextField id="module-name" label="Module name" value={draft.name} onChange={(name) => setDraft((value) => ({ ...value, name }))} required />
-        <TextField id="module-category" label="Technology / category" value={draft.category} onChange={(category) => setDraft((value) => ({ ...value, category }))} required />
-        <TextField id="module-description" label="Description" value={draft.description} onChange={(description) => setDraft((value) => ({ ...value, description }))} required multiline />
+        <TextField id="module-name" label="Technology name" value={draft.name} onChange={(name) => setDraft((value) => ({ ...value, name }))} required />
+        <TextField id="module-description" label="Description (optional)" value={draft.description} onChange={(description) => setDraft((value) => ({ ...value, description }))} required={false} multiline />
         {error && <p role="alert" className="text-sm font-medium text-slate-700">{error}</p>}
-        <p className="text-xs text-slate-500">The module will be added to this page's local presentation state only.</p>
+        <p className="text-xs text-slate-500">The module will be created on the WTP server as a draft.</p>
         <footer className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={close} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
-          <button type="submit" className="rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Add to preview</button>
+          <button type="button" onClick={close} disabled={isSubmitting} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+          <button type="submit" disabled={isSubmitting} className="rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary disabled:opacity-50">{isSubmitting ? 'Creating…' : 'Create module'}</button>
         </footer>
       </form>
     </dialog>

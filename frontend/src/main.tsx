@@ -4,6 +4,7 @@ import { RouterProvider } from 'react-router-dom'
 import { router } from './app/router'
 import { TrainingPresentationProvider } from './app/providers/TrainingPresentationProvider'
 import { TaskAssignmentProvider } from './features/tasks/context/TaskAssignmentProvider'
+import { AuthProvider } from './features/auth/AuthProvider'
 import './index.css'
 
 const rootElement = document.getElementById('root')
@@ -14,10 +15,12 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <TrainingPresentationProvider>
-      <TaskAssignmentProvider>
-        <RouterProvider router={router} />
-      </TaskAssignmentProvider>
-    </TrainingPresentationProvider>
+    <AuthProvider>
+      <TrainingPresentationProvider>
+        <TaskAssignmentProvider>
+          <RouterProvider router={router} />
+        </TaskAssignmentProvider>
+      </TrainingPresentationProvider>
+    </AuthProvider>
   </StrictMode>,
 )

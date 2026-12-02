@@ -25,6 +25,8 @@ import { AssignEmployeeTaskPage } from '../../features/manager/employees/pages/A
 import { EmployeeMyTasksPage } from '../../features/employee/tasks/pages/EmployeeMyTasksPage'
 import { EmployeeProfilePage as EmployeePortalProfilePage } from '../../features/employee/profile/EmployeeProfilePage'
 import { EmployeeTrackerPage } from '../../features/employee/tracker/EmployeeTrackerPage'
+import { RequireAuth } from './RequireAuth'
+import { ManagerTasksPage } from '../../features/manager/tasks/pages/ManagerTasksPage'
 
 export const router = createBrowserRouter([
   {
@@ -38,7 +40,7 @@ export const router = createBrowserRouter([
   { path: '/registration-pending', element: <RegistrationPendingPage /> },
   {
     path: '/manager',
-    element: <ManagerLayout />,
+    element: <RequireAuth role="MANAGER"><ManagerLayout /></RequireAuth>,
     children: [
       { index: true, element: <ManagerDashboardPage /> },
       { path: 'profile', element: <ManagerProfilePage /> },
@@ -46,6 +48,7 @@ export const router = createBrowserRouter([
       { path: 'employees', element: <EmployeeDirectoryPage /> },
       { path: 'employees/:employeeId', element: <EmployeeProfilePage /> },
       { path: 'employees/:employeeId/assign-task', element: <AssignEmployeeTaskPage /> },
+      { path: 'tasks', element: <ManagerTasksPage /> },
       { path: 'approvals', element: <EmployeeApprovalsPage /> },
       {
         path: 'training',
@@ -61,7 +64,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/employee',
-    element: <EmployeeLayout />,
+    element: <RequireAuth role="EMPLOYEE"><EmployeeLayout /></RequireAuth>,
     children: [
       { index: true, element: <EmployeeDashboardPage /> },
       { path: 'profile', element: <EmployeePortalProfilePage /> },

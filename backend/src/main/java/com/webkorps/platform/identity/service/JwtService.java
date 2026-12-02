@@ -5,6 +5,8 @@ import com.webkorps.platform.identity.entity.User;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -14,6 +16,7 @@ import java.util.Date;
 @Service
 public class JwtService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(JwtService.class);
 
     private final SecretKey signingKey;
     private final long expiration;
@@ -69,17 +72,14 @@ public class JwtService {
 
             boolean notExpired = expiry.after(new Date());
 
-            System.out.println("JWT email matches: " + emailMatches);
-            System.out.println("JWT not expired: " + notExpired);
-            System.out.println("JWT user status: " + user.getAccountStatus());
-            System.out.println("JWT user role: " + user.getRole());
+            if (!emailMatches || !notExpired) {
+                LOGGER.debug("JWT validation rejected: subjectMatches={} tokenNotExpired={}", emailMatches, notExpired);
+            }
 
             return emailMatches && notExpired;
 
-        } catch (Exception ex) {
-            System.err.println("JWT validation failed: "
-                    + ex.getClass().getSimpleName()
-                    + " - " + ex.getMessage());
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException ex) {
+            LOGGER.debug("JWT validation rejected: reason={}", ex.getClass().getSimpleName());
 
             return false;
         }

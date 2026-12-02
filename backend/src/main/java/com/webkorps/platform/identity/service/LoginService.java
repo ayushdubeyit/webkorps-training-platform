@@ -2,6 +2,7 @@ package com.webkorps.platform.identity.service;
 
 import com.webkorps.platform.dto.LoginRequest;
 import com.webkorps.platform.dto.LoginResponse;
+import com.webkorps.platform.common.exception.InvalidAccountStatusException;
 import com.webkorps.platform.identity.entity.User;
 import com.webkorps.platform.identity.entity.enums.AccountStatus;
 import com.webkorps.platform.identity.repository.UserRepository;
@@ -38,9 +39,13 @@ public class LoginService {
                         new IllegalArgumentException("User not found"));
 
         if (user.getAccountStatus() != AccountStatus.APPROVED) {
-            throw new IllegalStateException(
-                    "Your account is awaiting manager approval."
-            );
+            String message = switch (user.getAccountStatus()) {
+                case PENDING -> "Your account is awaiting manager approval.";
+                case REJECTED -> "Your account registration was rejected. Contact your manager for assistance.";
+                case SUSPENDED -> "Your account is suspended. Contact your manager for assistance.";
+                case APPROVED -> throw new IllegalStateException("Approved account status was unexpectedly rejected.");
+            };
+            throw new InvalidAccountStatusException(message);
         }
 
 

@@ -31,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.List;
 
 @Service
 public class TrainingModuleService {
@@ -70,6 +71,11 @@ public class TrainingModuleService {
     }
 
     @Transactional(readOnly = true)
+    public Page<TrainingModuleResponse> getManagerModules(int page, int size) {
+        return moduleRepository.findAll(pageRequest(page, size)).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public TrainingModuleResponse getModule(Long id, boolean manager) {
         TrainingModule module = findModule(id);
         if (!manager && module.getStatus() != TrainingModuleStatus.PUBLISHED) {
@@ -80,7 +86,9 @@ public class TrainingModuleService {
 
     @Transactional
     public TrainingModuleResponse createModule(TrainingModuleCreateRequest request, String managerEmail) {
-        TrainingDomain domain = findActiveDomain(request.domainId());
+        TrainingDomain domain = request.domainId() == null
+                ? null
+                : findActiveDomain(request.domainId());
         User manager = userRepository.findByEmail(managerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Manager account was not found"));
 
@@ -99,11 +107,11 @@ public class TrainingModuleService {
         if (module.getStatus() == TrainingModuleStatus.ARCHIVED) {
             throw new InvalidTrainingModuleException("Archived training modules cannot be updated");
         }
-        if (request.domainId() == null && request.title() == null && request.description() == null) {
+        if (!request.domainIdProvided() && request.title() == null && request.description() == null) {
             throw new InvalidTrainingModuleException("At least one module field must be supplied");
         }
-        if (request.domainId() != null) {
-            module.setDomain(findActiveDomain(request.domainId()));
+        if (request.domainIdProvided()) {
+            module.setDomain(request.domainId() == null ? null : findActiveDomain(request.domainId()));
         }
         if (request.title() != null) {
             module.setTitle(requireTitle(request.title()));
@@ -136,6 +144,25 @@ public class TrainingModuleService {
             module = moduleRepository.save(module);
         }
         return toResponse(module);
+    }
+
+    @Transactional
+    public void deleteModule(Long id) {
+        TrainingModule module = findModule(id);
+        List<TrainingModuleFile> files = fileRepository.findAllByModuleId(id);
+        fileRepository.deleteAll(files);
+        moduleRepository.delete(module);
+        Runnable cleanup = () -> files.forEach(file -> fileStorageService.deleteQuietly(file.getStorageKey()));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_COMMITTED) cleanup.run();
+                }
+            });
+        } else {
+            cleanup.run();
+        }
     }
 
     @Transactional
@@ -184,11 +211,45 @@ public class TrainingModuleService {
     @Transactional(readOnly = true)
     public DownloadedTrainingFile getLatestPdf(Long moduleId, boolean manager) {
         TrainingModule module = findModule(moduleId);
-        if (!manager && module.getStatus() != TrainingModuleStatus.PUBLISHED) {
-            throw new ResourceNotFoundException("Training module not found with ID: " + moduleId);
-        }
+        ensureReadable(module, manager);
         TrainingModuleFile file = fileRepository.findFirstByModuleIdOrderByCreatedAtDescIdDesc(moduleId)
                 .orElseThrow(() -> new ResourceNotFoundException("No PDF is available for this training module"));
+        return toDownloadedFile(file);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TrainingModuleFileResponse> getModuleFiles(Long moduleId, boolean manager) {
+        TrainingModule module = findModule(moduleId);
+        ensureReadable(module, manager);
+        return fileRepository.findAllByModuleIdOrderByCreatedAtDescIdDesc(moduleId)
+                .stream().map(this::toFileResponse).toList();
+    }
+
+    @Transactional
+    public void deletePdf(Long moduleId, Long fileId) {
+        findModule(moduleId);
+        TrainingModuleFile file = fileRepository.findByIdAndModuleId(fileId, moduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Training PDF file was not found"));
+        fileRepository.delete(file);
+        deleteStorageAfterCommit(file.getStorageKey());
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadedTrainingFile getPdf(Long moduleId, Long fileId, boolean manager) {
+        TrainingModule module = findModule(moduleId);
+        ensureReadable(module, manager);
+        TrainingModuleFile file = fileRepository.findByIdAndModuleId(fileId, moduleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Training PDF file was not found"));
+        return toDownloadedFile(file);
+    }
+
+    private void ensureReadable(TrainingModule module, boolean manager) {
+        if (!manager && module.getStatus() != TrainingModuleStatus.PUBLISHED) {
+            throw new ResourceNotFoundException("Training module not found with ID: " + module.getId());
+        }
+    }
+
+    private DownloadedTrainingFile toDownloadedFile(TrainingModuleFile file) {
         return new DownloadedTrainingFile(fileStorageService.loadAsResource(file.getStorageKey()),
                 file.getOriginalFilename(), file.getSizeBytes());
     }
@@ -274,6 +335,20 @@ public class TrainingModuleService {
         return true;
     }
 
+    private void deleteStorageAfterCommit(String storageKey) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("Database transaction synchronization is required for S3 cleanup");
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    fileStorageService.deleteQuietly(storageKey);
+                }
+            }
+        });
+    }
+
     private boolean isDuplicateFileViolation(DataIntegrityViolationException exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation
@@ -291,8 +366,10 @@ public class TrainingModuleService {
     }
 
     private TrainingModuleResponse toResponse(TrainingModule module) {
+        TrainingDomain domain = module.getDomain();
         return new TrainingModuleResponse(
-                module.getId(), module.getDomain().getId(), module.getDomain().getName(),
+                module.getId(), fileRepository.countByModuleId(module.getId()),
+                domain == null ? null : domain.getId(), domain == null ? null : domain.getName(),
                 module.getTitle(), module.getDescription(), module.getStatus(),
                 module.getCreatedBy().getId(), module.getCreatedBy().getFullName(),
                 module.getCreatedAt(), module.getUpdatedAt(), module.getPublishedAt()

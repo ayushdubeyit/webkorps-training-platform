@@ -32,8 +32,8 @@ public class TrainingModule {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "domain_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "domain_id", nullable = true)
     private TrainingDomain domain;
 
     @Column(nullable = false, length = 200)

@@ -1,37 +1,20 @@
+import { useEffect, useState } from 'react'
 import { BriefcaseBusiness, Mail, UserRound } from 'lucide-react'
-import { managerPresentationIdentity } from '../../account/managerPreferences'
-
-const unavailableProfileFields = [
-  { label: 'Name', icon: UserRound },
-  { label: 'Email', icon: Mail },
-  { label: 'Employee ID', icon: UserRound },
-  { label: 'Designation', icon: BriefcaseBusiness },
-  { label: 'Department', icon: BriefcaseBusiness },
-]
+import { useAuth } from '../../../auth/AuthProvider'
+import { userApi } from '../../../../services/platformApi'
+import type { UserRecord } from '../../../../services/apiTypes'
+import { apiErrorMessage } from '../../../../services/apiError'
 
 export function ManagerProfilePage() {
-  return (
-    <div className="mx-auto max-w-5xl space-y-7">
-      <header>
-        <p className="text-sm font-semibold text-brand-primary">Manager workspace</p>
-        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-950">Manager profile</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Review the manager account information available in this portal.</p>
-      </header>
-
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="manager-profile-heading">
-        <div className="border-b border-slate-100 bg-gradient-to-r from-brand-soft to-white px-6 py-6 sm:px-8">
-          <div className="flex items-center gap-4">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-white text-brand-primary shadow-sm"><UserRound aria-hidden="true" size={25} /></span>
-            <div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-dark-blue">Account information</p><h2 id="manager-profile-heading" className="mt-1 text-xl font-semibold text-slate-900">Manager profile</h2></div>
-          </div>
-        </div>
-        <div className="p-6 sm:p-8">
-          <p role="note" className="mb-6 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">{managerPresentationIdentity.name} is a presentation fixture, not an authenticated user. Manager profile details and profile editing are not available in the current frontend account contract.</p>
-          <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-            {unavailableProfileFields.map(({ label, icon: Icon }) => <div key={label} className="flex gap-3"><span className="mt-0.5 text-slate-400"><Icon aria-hidden="true" size={17} /></span><div><dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 text-sm font-medium text-slate-700">{label === 'Name' ? managerPresentationIdentity.name : 'Not available in this preview'}</dd></div></div>)}
-          </dl>
-        </div>
-      </section>
-    </div>
-  )
+  const { user } = useAuth()
+  const [profile, setProfile] = useState<UserRecord | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!user) return
+    let active = true
+    userApi.get(user.userId).then((data) => { if (active) setProfile(data) }).catch((cause) => { if (active) setError(apiErrorMessage(cause)) })
+    return () => { active = false }
+  }, [user])
+  return <div className="mx-auto max-w-5xl space-y-7"><header><p className="text-sm font-semibold text-brand-primary">Manager workspace</p><h1 className="mt-1 text-3xl font-semibold">Manager profile</h1><p className="mt-2 text-sm text-slate-600">Account information available from WTP.</p></header>{error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-800">{error}</p>}<section className="rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="border-b border-slate-100 bg-gradient-to-r from-brand-soft to-white px-6 py-6"><h2 className="text-xl font-semibold">{profile?.fullName ?? 'Loading profile…'}</h2></div><dl className="grid gap-6 p-6 sm:grid-cols-2"><Field label="Email" value={profile?.email} icon={Mail} /><Field label="Role" value={profile?.role} icon={BriefcaseBusiness} /><Field label="Account status" value={profile?.accountStatus} icon={UserRound} /></dl><p className="px-6 pb-6 text-sm text-slate-500">Profile editing and additional employment details are not available in the backend API.</p></section></div>
 }
+function Field({ label, value, icon: Icon }: { label: string; value?: string; icon: typeof UserRound }) { return <div className="flex gap-3"><Icon size={17} className="mt-0.5 text-slate-400" /><div><dt className="text-xs font-medium uppercase text-slate-500">{label}</dt><dd className="mt-1 text-sm font-medium text-slate-800">{value || 'Loading…'}</dd></div></div> }

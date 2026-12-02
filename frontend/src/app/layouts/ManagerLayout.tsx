@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, ClipboardCheck, LogOut, Menu, Settings, UserRound, Users, X } from 'lucide-react'
+import { BookOpen, ChevronDown, ClipboardCheck, ListTodo, LogOut, Menu, Settings, UserRound, Users, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import iconLogo from '../../assets/brand/webkorps_icon.png'
 import { ManagerAccountProvider } from '../../features/manager/account/managerAccount'
-import { managerPresentationIdentity } from '../../features/manager/account/managerPreferences'
 import { useManagerAccount } from '../../features/manager/account/useManagerAccount'
+import { useAuth } from '../../features/auth/AuthProvider'
 
 const managerNavigation = [
   { label: 'Profile', to: '/manager/profile', icon: UserRound, end: true },
   { label: 'All Employees', to: '/manager/employees', icon: Users, end: false },
   { label: 'Approval', to: '/manager/approvals', icon: ClipboardCheck, end: true },
+  { label: 'Tasks', to: '/manager/tasks', icon: ListTodo, end: true },
   { label: 'Modules', to: '/manager/training', icon: BookOpen, end: false },
   { label: 'Settings', to: '/manager/settings', icon: Settings, end: true },
 ]
@@ -63,6 +64,9 @@ function ManagerSidebarAccount({ onNavigate }: { onNavigate: () => void }) {
   const accountRef = useRef<HTMLDivElement>(null)
   const accountButtonRef = useRef<HTMLButtonElement>(null)
   const { requestSignOut } = useManagerAccount()
+  const { user } = useAuth()
+  const managerName = user?.email.split('@')[0]?.replace(/[._-]+/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()) ?? 'Manager'
+  const initials = managerName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()
 
   useEffect(() => {
     if (!accountOpen) return
@@ -84,10 +88,9 @@ function ManagerSidebarAccount({ onNavigate }: { onNavigate: () => void }) {
       <button role="menuitem" type="button" onClick={() => { setAccountOpen(false); requestSignOut() }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-rose-700 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-brand-primary"><LogOut size={16} aria-hidden="true" />Sign Out</button>
     </div>}
     <button ref={accountButtonRef} type="button" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen((open) => !open)} className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
-      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark-blue">DM</span>
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{managerPresentationIdentity.name}</span><span className="block truncate text-xs text-slate-500">{managerPresentationIdentity.role}</span></span>
+      <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-dark-blue">{initials}</span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{managerName}</span><span className="block truncate text-xs text-slate-500">{user?.email}</span></span>
       <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-slate-400 transition-transform ${accountOpen ? 'rotate-180' : ''}`} />
     </button>
-    <p className="px-2.5 pt-1 text-[10px] text-slate-400">Presentation fixture · not signed in</p>
   </div>
 }

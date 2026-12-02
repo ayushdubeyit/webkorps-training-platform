@@ -92,7 +92,7 @@ public class TaskService {
             throw new InvalidTaskException("Tasks can only be assigned to approved employees");
         }
 
-        List<TaskAssignment> existing = assignmentRepository.findAllByTaskId(taskId);
+        List<TaskAssignment> existing = new ArrayList<>(assignmentRepository.findAllByTaskId(taskId));
         for (TaskAssignment assignment : existing) {
             boolean shouldBeActive = desiredIds.contains(assignment.getEmployee().getId());
             assignment.setActive(shouldBeActive);

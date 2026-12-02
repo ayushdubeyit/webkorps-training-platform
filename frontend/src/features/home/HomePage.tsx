@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowRight, BookOpenCheck, UsersRound } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export function HomePage() {
   return (
@@ -14,9 +15,9 @@ export function HomePage() {
         <p className="mt-5 max-w-lg text-lg leading-8 text-slate-600">
           A shared space for Webkorps teams to learn, practice, and make progress.
         </p>
-        <div className="mt-8 inline-flex items-center gap-2 rounded-lg bg-brand-primary px-5 py-3 text-sm font-medium text-white">
+        <Link to="/login" className="mt-8 inline-flex items-center gap-2 rounded-lg bg-brand-primary px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-brand-primary/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">
           Your learning platform is ready <ArrowRight aria-hidden="true" size={17} />
-        </div>
+        </Link>
       </section>
       <section aria-label="Platform foundation" className="grid gap-4">
         <FoundationCard

@@ -1,0 +1,162 @@
+import axios from 'axios'
+import { apiClient } from './apiClient'
+import type {
+  EmployeeRecord,
+  LoginResponse,
+  ManagerSummary,
+  PageResponse,
+  ProjectToolDocument,
+  ProjectToolVideo,
+  RegistrationRequest,
+  RegistrationResponse,
+  Task,
+  TaskPriority,
+  TaskStatus,
+  TrainingDomain,
+  TrainingFile,
+  TrainingModule,
+  UserRecord,
+} from './apiTypes'
+
+export const authApi = {
+  login: async (email: string, password: string) => (await apiClient.post<LoginResponse>('/auth/login', { email, password })).data,
+  register: async (request: RegistrationRequest) => (await apiClient.post<RegistrationResponse>('/auth/register', request)).data,
+}
+
+export const managerApi = {
+  summary: async () => (await apiClient.get<ManagerSummary>('/manager/dashboard/summary')).data,
+  employees: async (params: { page?: number; size?: number; search?: string; status?: string } = {}) =>
+    (await apiClient.get<PageResponse<EmployeeRecord>>('/manager/employees', { params })).data,
+  employee: async (id: number) => (await apiClient.get<EmployeeRecord>(`/manager/employees/${id}`)).data,
+  approveEmployee: async (id: number) => (await apiClient.patch(`/manager/employees/${id}/approve`)).data,
+  rejectEmployee: async (id: number) => (await apiClient.patch(`/manager/employees/${id}/reject`)).data,
+}
+
+export const userApi = {
+  get: async (id: number) => (await apiClient.get<UserRecord>(`/users/${id}`)).data,
+}
+
+export const trainingApi = {
+  createDomain: async (request: { name: string; description?: string }) => (await apiClient.post<TrainingDomain>('/manager/domains', request)).data,
+  updateDomain: async (id: number, request: { name?: string; description?: string }) => (await apiClient.patch<TrainingDomain>(`/manager/domains/${id}`, request)).data,
+  deactivateDomain: async (id: number) => (await apiClient.patch<TrainingDomain>(`/manager/domains/${id}/deactivate`)).data,
+  modules: async (params: { page?: number; size?: number; domainId?: number; search?: string } = {}) =>
+    (await apiClient.get<PageResponse<TrainingModule>>('/modules', { params })).data,
+  managerModules: async (params: { page?: number; size?: number } = {}) =>
+    (await apiClient.get<PageResponse<TrainingModule>>('/manager/modules', { params })).data,
+  module: async (id: number) => (await apiClient.get<TrainingModule>(`/modules/${id}`)).data,
+  moduleFiles: async (id: number) => (await apiClient.get<TrainingFile[]>(`/modules/${id}/files`)).data,
+  deleteModuleFile: async (id: number, fileId: number) => {
+    await apiClient.delete(`/manager/modules/${id}/files/${fileId}`)
+  },
+  createModule: async (request: { domainId?: number | null; title: string; description?: string }) => (await apiClient.post<TrainingModule>('/manager/modules', request)).data,
+  updateModule: async (id: number, request: { domainId?: number | null; title?: string; description?: string }) => (await apiClient.patch<TrainingModule>(`/manager/modules/${id}`, request)).data,
+  publishModule: async (id: number) => (await apiClient.patch<TrainingModule>(`/manager/modules/${id}/publish`)).data,
+  archiveModule: async (id: number) => (await apiClient.patch<TrainingModule>(`/manager/modules/${id}/archive`)).data,
+  deleteModule: async (id: number) => { await apiClient.delete(`/manager/modules/${id}`) },
+  uploadPdf: async (id: number, file: File, versionNote: string, onUploadProgress?: (percent: number) => void) => {
+    const body = new FormData()
+    body.append('file', file)
+    if (versionNote.trim()) body.append('versionNote', versionNote.trim())
+    return (await apiClient.post<TrainingFile>(`/manager/modules/${id}/files`, body, {
+      onUploadProgress: (event) => event.total && onUploadProgress?.(Math.round((event.loaded * 100) / event.total)),
+    })).data
+  },
+  downloadPdf: async (id: number) => {
+    let response
+    try {
+      response = await apiClient.get<Blob>(`/modules/${id}/download`, { responseType: 'blob' })
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        throw new Error('No PDF has been uploaded for this module yet.', { cause: error })
+      }
+      throw error
+    }
+    const disposition = response.headers['content-disposition'] as string | undefined
+    const encodedFilename = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+    const plainFilename = disposition?.match(/filename="?([^";]+)"?/i)?.[1]
+    let filename = plainFilename
+    if (encodedFilename) {
+      try { filename = decodeURIComponent(encodedFilename) } catch { filename = encodedFilename }
+    }
+    return { blob: response.data, filename }
+  },
+  downloadModuleFile: async (id: number, fileId: number) => {
+    const response = await apiClient.get<Blob>(`/modules/${id}/files/${fileId}/download`, { responseType: 'blob' })
+    const disposition = response.headers['content-disposition'] as string | undefined
+    const encodedFilename = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+    const plainFilename = disposition?.match(/filename="?([^";]+)"?/i)?.[1]
+    let filename = plainFilename
+    if (encodedFilename) {
+      try { filename = decodeURIComponent(encodedFilename) } catch { filename = encodedFilename }
+    }
+    return { blob: response.data, filename }
+  },
+}
+
+export const taskApi = {
+  employeeTasks: async (params: { page?: number; size?: number; status?: TaskStatus; priority?: TaskPriority; search?: string } = {}) =>
+    (await apiClient.get<PageResponse<Task>>('/tasks', { params })).data,
+  employeeTask: async (id: number) => (await apiClient.get<Task>(`/tasks/${id}`)).data,
+  updateStatus: async (id: number, status: TaskStatus) => (await apiClient.patch<Task>(`/tasks/${id}/status`, { status })).data,
+  addRemark: async (id: number, remark: string) => (await apiClient.post(`/tasks/${id}/remarks`, { remark })).data,
+  managerTasks: async (params: { page?: number; size?: number; employeeId?: number; status?: TaskStatus; priority?: TaskPriority; search?: string } = {}) =>
+    (await apiClient.get<PageResponse<Task>>('/manager/tasks', { params })).data,
+  create: async (request: { title: string; description?: string; priority: TaskPriority; dueDate: string }) =>
+    (await apiClient.post<Task>('/manager/tasks', request)).data,
+  update: async (id: number, request: { title?: string; description?: string; priority?: TaskPriority; dueDate?: string }) =>
+    (await apiClient.patch<Task>(`/manager/tasks/${id}`, request)).data,
+  assign: async (id: number, employeeIds: number[]) =>
+    (await apiClient.post<Task>(`/manager/tasks/${id}/assign`, { employeeIds })).data,
+}
+
+export const projectToolsApi = {
+  videos: async (toolId: string) =>
+    (await apiClient.get<ProjectToolVideo[]>(`/project-tools/${encodeURIComponent(toolId)}/videos`)).data,
+  documents: async (toolId: string) =>
+    (await apiClient.get<ProjectToolDocument[]>(`/project-tools/${encodeURIComponent(toolId)}/documents`)).data,
+  uploadVideo: async (toolId: string, file: File, title: string, description: string, onUploadProgress?: (percent: number) => void) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('title', title)
+    if (description.trim()) body.append('description', description.trim())
+    return (await apiClient.post<ProjectToolVideo>(`/manager/project-tools/${encodeURIComponent(toolId)}/videos`, body, {
+      onUploadProgress: (event) => event.total && onUploadProgress?.(Math.round((event.loaded * 100) / event.total)),
+    })).data
+  },
+  replaceVideo: async (toolId: string, videoId: number, file: File, title: string, description: string, onUploadProgress?: (percent: number) => void) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('title', title)
+    if (description.trim()) body.append('description', description.trim())
+    return (await apiClient.put<ProjectToolVideo>(`/manager/project-tools/${encodeURIComponent(toolId)}/videos/${videoId}`, body, {
+      onUploadProgress: (event) => event.total && onUploadProgress?.(Math.round((event.loaded * 100) / event.total)),
+    })).data
+  },
+  uploadDocument: async (toolId: string, file: File, title: string, description: string, version: string, onUploadProgress?: (percent: number) => void) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('title', title)
+    body.append('version', version)
+    if (description.trim()) body.append('description', description.trim())
+    return (await apiClient.post<ProjectToolDocument>(`/manager/project-tools/${encodeURIComponent(toolId)}/documents`, body, {
+      onUploadProgress: (event) => event.total && onUploadProgress?.(Math.round((event.loaded * 100) / event.total)),
+    })).data
+  },
+  replaceDocument: async (toolId: string, documentId: number, file: File, title: string, description: string, version: string, onUploadProgress?: (percent: number) => void) => {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('title', title)
+    body.append('version', version)
+    if (description.trim()) body.append('description', description.trim())
+    return (await apiClient.put<ProjectToolDocument>(`/manager/project-tools/${encodeURIComponent(toolId)}/documents/${documentId}`, body, {
+      onUploadProgress: (event) => event.total && onUploadProgress?.(Math.round((event.loaded * 100) / event.total)),
+    })).data
+  },
+  deleteVideo: async (toolId: string, videoId: number) => {
+    await apiClient.delete(`/manager/project-tools/${encodeURIComponent(toolId)}/videos/${videoId}`)
+  },
+  deleteDocument: async (toolId: string, documentId: number) => {
+    await apiClient.delete(`/manager/project-tools/${encodeURIComponent(toolId)}/documents/${documentId}`)
+  },
+}

@@ -29,8 +29,8 @@ export function LoginForm({ onSubmit }: LoginFormProps) {
     setIsSubmitting(true)
     try {
       await onSubmit({ ...values, email: values.email.trim() })
-    } catch {
-      setFeedback({ kind: 'error' })
+    } catch (error) {
+      setFeedback({ kind: 'error', message: error instanceof Error ? error.message : undefined })
     } finally {
       setIsSubmitting(false)
     }

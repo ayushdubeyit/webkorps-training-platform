@@ -36,7 +36,7 @@ export function ApprovalConfirmationDialog({ employee, action, onCancel, onConfi
           <p className="mt-2 text-sm leading-6 text-slate-600">
             You selected <span className="font-semibold text-slate-900">{employee.fullName}</span>. {action === 'approve' ? 'Approve this employee account?' : 'Reject this employee registration?'}
           </p>
-          <p className="mt-3 text-sm leading-6 text-slate-600">This preview is not connected to the backend, so no account status will be changed.</p>
+          <p className="mt-3 text-sm leading-6 text-slate-600">This change will update the employee account status.</p>
           <div className="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={() => dialogRef.current?.close()} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-primary">
               Cancel

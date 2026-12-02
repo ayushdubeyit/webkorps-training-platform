@@ -2,6 +2,7 @@ package com.webkorps.platform.common.exception;
 
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -42,11 +43,45 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
     }
 
+    @ExceptionHandler(DuplicateTrainingModuleFileException.class)
+    public ResponseEntity<ApiError> handleDuplicateTrainingModuleFile(
+            DuplicateTrainingModuleFileException ex) {
+        ApiError error = new ApiError(HttpStatus.CONFLICT.value(), "Duplicate File", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
     @ExceptionHandler(InvalidTrainingDomainException.class)
     public ResponseEntity<ApiError> handleInvalidTrainingDomain(
             InvalidTrainingDomainException ex) {
         ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
         return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(InvalidAccountStatusException.class)
+    public ResponseEntity<ApiError> handleInvalidAccountStatus(InvalidAccountStatusException ex) {
+        ApiError error = new ApiError(HttpStatus.FORBIDDEN.value(), "Forbidden", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
+    }
+
+    @ExceptionHandler({InvalidTrainingFileException.class, IllegalArgumentException.class})
+    public ResponseEntity<ApiError> handleInvalidUpload(RuntimeException ex) {
+        ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(TrainingFileTooLargeException.class)
+    public ResponseEntity<ApiError> handleTrainingFileTooLarge(TrainingFileTooLargeException ex) {
+        HttpStatusCode status = HttpStatusCode.valueOf(413);
+        ApiError error = new ApiError(status.value(), "Payload Too Large", ex.getMessage());
+        return ResponseEntity.status(status).body(error);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
+        HttpStatusCode status = HttpStatusCode.valueOf(413);
+        ApiError error = new ApiError(status.value(), "Payload Too Large",
+                "Uploaded file exceeds the configured maximum request size");
+        return ResponseEntity.status(status).body(error);
     }
 
 }

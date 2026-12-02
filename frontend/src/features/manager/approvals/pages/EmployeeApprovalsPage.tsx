@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ApprovalConfirmationDialog } from '../components/ApprovalConfirmationDialog'
 import { ApprovalFilters } from '../components/ApprovalFilters'
 import { ApprovalStats } from '../components/ApprovalStats'
 import { ApprovalTable } from '../components/ApprovalTable'
 import { EmployeeDetailsPanel } from '../components/EmployeeDetailsPanel'
-import { approvalPresentationData } from '../fixtures/approvalPresentationData'
+import { managerApi } from '../../../../services/platformApi'
+import { apiErrorMessage } from '../../../../services/apiError'
 import type {
   ApprovalAction,
   ApprovalEmployee,
@@ -20,10 +21,29 @@ export function EmployeeApprovalsPage() {
     action: ApprovalAction
   } | null>(null)
   const [notice, setNotice] = useState('')
+  const [employees, setEmployees] = useState<ApprovalEmployee[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    setIsLoading(true)
+    setError('')
+    managerApi.employees({ page: 0, size: 100, search: search.trim() || undefined, status: status === 'ALL' ? undefined : status })
+      .then((page) => { if (active) setEmployees(page.content.map((employee) => ({
+        id: String(employee.userId), fullName: employee.fullName, email: employee.email,
+        employeeCode: employee.employeeCode ?? '', department: employee.department ?? '',
+        role: employee.role, accountStatus: employee.accountStatus,
+      }))) })
+      .catch((cause) => { if (active) setError(apiErrorMessage(cause)) })
+      .finally(() => { if (active) setIsLoading(false) })
+    return () => { active = false }
+  }, [search, status, refreshKey])
 
   const filteredEmployees = useMemo(() => {
     const normalizedSearch = search.trim().toLocaleLowerCase()
-    return approvalPresentationData.filter((employee) => {
+    return employees.filter((employee) => {
       const matchesStatus = status === 'ALL' || employee.accountStatus === status
       const matchesSearch = !normalizedSearch || [
         employee.fullName,
@@ -33,17 +53,22 @@ export function EmployeeApprovalsPage() {
       ].some((value) => value.toLocaleLowerCase().includes(normalizedSearch))
       return matchesStatus && matchesSearch
     })
-  }, [search, status])
+  }, [employees, search, status])
 
   function openConfirmation(employee: ApprovalEmployee, action: ApprovalAction) {
     setNotice('')
     setConfirmation({ employee, action })
   }
 
-  function confirmAction() {
+  async function confirmAction() {
     if (!confirmation) return
-    setConfirmation(null)
-    setNotice(`Backend integration is not connected. ${confirmation.employee.fullName}'s account status was not changed.`)
+    try {
+      const action = confirmation.action === 'approve' ? managerApi.approveEmployee : managerApi.rejectEmployee
+      await action(Number(confirmation.employee.id))
+      setNotice(`${confirmation.employee.fullName}'s account was ${confirmation.action === 'approve' ? 'approved' : 'rejected'}.`)
+      setConfirmation(null)
+      setRefreshKey((key) => key + 1)
+    } catch (cause) { setError(apiErrorMessage(cause)) }
   }
 
   return (
@@ -56,13 +81,10 @@ export function EmployeeApprovalsPage() {
         </p>
       </header>
 
-      <p role="note" className="rounded-lg border border-brand-secondary/40 bg-brand-soft px-4 py-3 text-sm text-slate-700">
-        Presentation preview: all employee records below are fictional sample data.
-      </p>
-
       {notice && <p role="status" aria-live="polite" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800">{notice}</p>}
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error} <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="ml-2 font-semibold underline">Retry</button></p>}
 
-      <ApprovalStats employees={approvalPresentationData} />
+      <ApprovalStats employees={employees} />
 
       <section className="space-y-4" aria-label="Employee records">
         <ApprovalFilters
@@ -71,14 +93,12 @@ export function EmployeeApprovalsPage() {
           onSearchChange={setSearch}
           onStatusChange={setStatus}
         />
-        <p className="text-xs text-slate-500" aria-live="polite">
-          Showing {filteredEmployees.length} of {approvalPresentationData.length} preview employees
-        </p>
-        <ApprovalTable
+        <p className="text-xs text-slate-500" aria-live="polite">{isLoading ? 'Loading employee records…' : `Showing ${filteredEmployees.length} matching employee${filteredEmployees.length === 1 ? '' : 's'}`}</p>
+        {!isLoading && <ApprovalTable
           employees={filteredEmployees}
           onSelect={setSelectedEmployee}
           onAction={openConfirmation}
-        />
+        />}
       </section>
 
       <EmployeeDetailsPanel employee={selectedEmployee} onClose={() => setSelectedEmployee(null)} />

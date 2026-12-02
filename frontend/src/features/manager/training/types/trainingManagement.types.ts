@@ -1,11 +1,17 @@
-import type { TrainingDocument, TrainingModule } from '../../../training/types/training.types'
+import type { TrainingDocument } from '../../../training/types/training.types'
+import type { TrainingModuleStatus } from '../../../../services/apiTypes'
 
-export type ManagedTrainingModule = TrainingModule
+export interface ManagedTrainingModule {
+  id: string
+  name: string
+  description: string
+  status: TrainingModuleStatus
+  documentCount: number
+}
 
 export interface TrainingModuleDraft {
   name: string
   description: string
-  category: string
 }
 
 export interface TrainingDocumentDraft {

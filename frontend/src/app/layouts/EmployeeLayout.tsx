@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, House, ListTodo, LogOut, Menu, UserRound, X } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, House, ListTodo, LogOut, Menu, UserRound, Wrench, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import iconLogo from '../../assets/brand/webkorps_icon.png'
 import { employeePresentationIdentity } from '../../features/tasks/employeePresentationIdentity'
+import { useAuth } from '../../features/auth/AuthProvider'
+import { useNavigate } from 'react-router-dom'
 
 const employeeNavigation = [
   { label: 'Home', to: '/employee', icon: House, end: true },
   { label: 'Profile', to: '/employee/profile', icon: UserRound, end: true },
   { label: 'Modules', to: '/employee/training', icon: BookOpen, end: false },
+  { label: 'Project Tools', to: '/employee/training/project-tools', icon: Wrench, end: false },
   { label: 'Tasks', to: '/employee/my-tasks', icon: ListTodo, end: true },
   { label: 'Tracker', to: '/employee/tracker', icon: ChartNoAxesColumnIncreasing, end: true },
 ]
@@ -51,7 +54,9 @@ function EmployeeSidebarAccount({ onNavigate }: { onNavigate: () => void }) {
   const [signOutNotice, setSignOutNotice] = useState(false)
   const accountRef = useRef<HTMLDivElement>(null)
   const accountButtonRef = useRef<HTMLButtonElement>(null)
-  const identity = employeePresentationIdentity
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const identity = user ? { fullName: user.email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (character) => character.toUpperCase()), role: user.role, department: '' } : employeePresentationIdentity
   const initials = identity?.fullName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase() ?? 'DE'
 
   useEffect(() => {
@@ -83,9 +88,9 @@ function EmployeeSidebarAccount({ onNavigate }: { onNavigate: () => void }) {
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{identity?.fullName ?? 'Demo Employee'}</span><span className="block truncate text-xs text-slate-500">{identity?.role ? formatEmployeeRole(identity.role) : 'Demo account'}</span>{identity?.department && <span className="block truncate text-[11px] text-slate-500">{identity.department}</span>}</span>
       <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-slate-400 transition-transform ${menuOpen ? 'rotate-180' : ''}`} />
     </button>
-    <p className="px-2.5 pt-1 text-[10px] text-slate-400">Presentation fixture · not signed in</p>
+    {!user && <p className="px-2.5 pt-1 text-[10px] text-slate-400">Not signed in</p>}
 
-    <EmployeeSignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} onConfirm={() => { setSignOutOpen(false); setSignOutNotice(true) }} />
+    <EmployeeSignOutDialog open={signOutOpen} onClose={() => setSignOutOpen(false)} onConfirm={() => { setSignOutOpen(false); logout(); navigate('/login', { replace: true }) }} />
     {signOutNotice && <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border border-amber-200 bg-white p-4 text-sm text-slate-700 shadow-lg">Actual sign-out will be connected during backend/auth integration. No session was changed.<button type="button" className="ml-3 font-semibold text-brand-primary underline" onClick={() => setSignOutNotice(false)}>Dismiss</button></div>}
   </div>
 }
@@ -98,7 +103,7 @@ function EmployeeSignOutDialog({ open, onClose, onConfirm }: { open: boolean; on
   }, [dialog, open])
 
   return <dialog ref={setDialog} onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === dialog) onClose() }} aria-labelledby="employee-signout-title" aria-describedby="employee-signout-description" className="m-auto w-[min(92vw,440px)] rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/40">
-    <div className="p-6 sm:p-7"><h2 id="employee-signout-title" className="text-xl font-semibold">Sign out?</h2><p id="employee-signout-description" className="mt-2 text-sm leading-6 text-slate-600">Are you sure you want to sign out of your employee account?</p><p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm leading-5 text-amber-900">Authentication is not connected in this preview. Actual sign-out will be connected during backend/auth integration.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Cancel</button><button type="button" onClick={onConfirm} className="rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Sign Out</button></div></div>
+    <div className="p-6 sm:p-7"><h2 id="employee-signout-title" className="text-xl font-semibold">Sign out?</h2><p id="employee-signout-description" className="mt-2 text-sm leading-6 text-slate-600">Are you sure you want to sign out of your employee account?</p><p className="mt-4 text-sm leading-5 text-slate-600">You will be signed out of this browser session.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Cancel</button><button type="button" onClick={onConfirm} className="rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Sign Out</button></div></div>
   </dialog>
 }
 

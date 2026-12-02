@@ -11,15 +11,15 @@ import org.springframework.data.repository.query.Param;
 public interface TrainingModuleRepository extends JpaRepository<TrainingModule, Long> {
 
     @Query(value = """
-            SELECT m FROM TrainingModule m
+            SELECT m FROM TrainingModule m LEFT JOIN m.domain domain
             WHERE m.status = :status
-              AND (:domainId IS NULL OR m.domain.id = :domainId)
+              AND (:domainId IS NULL OR domain.id = :domainId)
               AND (:search IS NULL OR LOWER(m.title) LIKE LOWER(CONCAT('%', :search, '%')))
             """,
             countQuery = """
-            SELECT COUNT(m) FROM TrainingModule m
+            SELECT COUNT(m) FROM TrainingModule m LEFT JOIN m.domain domain
             WHERE m.status = :status
-              AND (:domainId IS NULL OR m.domain.id = :domainId)
+              AND (:domainId IS NULL OR domain.id = :domainId)
               AND (:search IS NULL OR LOWER(m.title) LIKE LOWER(CONCAT('%', :search, '%')))
             """)
     Page<TrainingModule> findModules(

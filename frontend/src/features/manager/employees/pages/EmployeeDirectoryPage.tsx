@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Search, Users } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { employeeDirectoryPresentationData } from '../fixtures/employeeDirectoryPresentationData'
+import { managerApi } from '../../../../services/platformApi'
+import { apiErrorMessage } from '../../../../services/apiError'
 import type { EmployeeDirectoryRecord, EmployeeDirectorySortKey } from '../types/employeeDirectory.types'
 import { useManagerAccount } from '../../account/useManagerAccount'
 
@@ -14,20 +15,45 @@ export function EmployeeDirectoryPage() {
   const [designation, setDesignation] = useState('ALL')
   const [sortKey, setSortKey] = useState<EmployeeDirectorySortKey>('fullName')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
-  const designationOptions = useMemo(() => [...new Set(employeeDirectoryPresentationData.map((employee) => employee.designation).filter((value): value is string => Boolean(value)))].sort(), [])
+  const [employees, setEmployees] = useState<EmployeeDirectoryRecord[]>([])
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    setIsLoading(true)
+    setError('')
+    managerApi.employees({ page, size: 20, search: search.trim() || undefined, status: 'APPROVED' })
+      .then((result) => {
+        if (!active) return
+        setEmployees(result.content.map((employee) => ({
+          id: String(employee.userId), fullName: employee.fullName, email: employee.email,
+          employeeCode: employee.employeeCode ?? '', department: employee.department ?? '', role: employee.role,
+          accountStatus: employee.accountStatus, designation: employee.jobTitle ?? undefined,
+          joiningDate: employee.createdAt?.slice(0, 10),
+        })))
+        setTotalPages(result.totalPages)
+      })
+      .catch((cause) => { if (active) setError(apiErrorMessage(cause)) })
+      .finally(() => { if (active) setIsLoading(false) })
+    return () => { active = false }
+  }, [page, search, refreshKey])
+
+  const designationOptions = useMemo(() => [...new Set(employees.map((employee) => employee.designation).filter((value): value is string => Boolean(value)))].sort(), [employees])
 
   const filteredEmployees = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase()
-    return employeeDirectoryPresentationData
+    return employees
       .filter((employee) => employee.accountStatus === 'APPROVED')
       .filter((employee) => designation === 'ALL' || employee.designation === designation)
-      .filter((employee) => !query || employee.fullName.toLocaleLowerCase().includes(query) || (employee.employeeCode ?? '').toLocaleLowerCase().includes(query))
       .sort((left, right) => {
         const leftValue = sortValue(left, sortKey)
         const rightValue = sortValue(right, sortKey)
         return leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: 'base' }) * (sortDirection === 'asc' ? 1 : -1)
       })
-  }, [designation, search, sortDirection, sortKey])
+  }, [designation, employees, sortDirection, sortKey])
 
   function sortBy(key: EmployeeDirectorySortKey) {
     if (key === sortKey) setSortDirection((current) => current === 'asc' ? 'desc' : 'asc')
@@ -48,13 +74,13 @@ export function EmployeeDirectoryPage() {
         <div className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm"><Users aria-hidden="true" size={19} className="text-brand-primary" /><span className="text-sm font-semibold text-slate-900">{filteredEmployees.length}</span><span className="text-sm text-slate-500">shown</span></div>
       </header>
 
-      <p role="note" className="rounded-lg border border-brand-secondary/40 bg-brand-soft px-4 py-3 text-sm leading-6 text-slate-700">Preview directory: entries are fictional examples derived from the existing approval presentation fixture. Only approved entries appear here; pending registrations remain under Approval.</p>
+      {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error} <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="ml-2 font-semibold underline">Retry</button></p>}
 
       <section aria-label="Employee directory filters" className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[minmax(0,1fr)_250px]">
         <label className="relative block">
-          <span className="sr-only">Search by employee name or employee ID</span>
+          <span className="sr-only">Search employees by name, employee code, email, or department</span>
           <Search aria-hidden="true" size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or employee ID" className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20" />
+          <input type="search" value={search} onChange={(event) => { setPage(0); setSearch(event.target.value) }} placeholder="Search employees" className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20" />
         </label>
         <label className="block">
           <span className="sr-only">Filter by designation</span>
@@ -67,11 +93,12 @@ export function EmployeeDirectoryPage() {
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500" aria-live="polite">
-        <p>Showing {filteredEmployees.length} of {employeeDirectoryPresentationData.length} approved preview employees</p>
+        <p>{isLoading ? 'Loading employee directory…' : `${filteredEmployees.length} employees on this page · page ${page + 1} of ${Math.max(totalPages, 1)}`}</p>
         <p>Sorted by {sortLabel(sortKey)} ({sortDirection === 'asc' ? 'ascending' : 'descending'})</p>
       </div>
 
-      <EmployeeDirectoryTable employees={filteredEmployees} loading={false} sortKey={sortKey} sortDirection={sortDirection} compact={preferences.tableDensity === 'compact'} onSort={sortBy} onViewProfile={(id) => navigate(`/manager/employees/${id}`)} />
+      <EmployeeDirectoryTable employees={filteredEmployees} loading={isLoading} sortKey={sortKey} sortDirection={sortDirection} compact={preferences.tableDensity === 'compact'} onSort={sortBy} onViewProfile={(id) => navigate(`/manager/employees/${id}`)} />
+      <div className="flex justify-end gap-2"><button type="button" disabled={page === 0 || isLoading} onClick={() => setPage((current) => current - 1)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50">Previous</button><button type="button" disabled={page + 1 >= totalPages || isLoading} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50">Next</button></div>
     </div>
   )
 }

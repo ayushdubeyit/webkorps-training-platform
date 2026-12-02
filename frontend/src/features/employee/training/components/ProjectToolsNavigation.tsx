@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, Wrench } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { TrainingSubcategory, TrainingTool } from '../types/training.types'
+import { ProjectToolIcon } from '../../../training/components/ProjectToolIcon'
 
 export function ProjectToolsNavigation({ subcategories, tools }: { subcategories: TrainingSubcategory[]; tools: TrainingTool[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -10,7 +11,7 @@ export function ProjectToolsNavigation({ subcategories, tools }: { subcategories
     <div className="space-y-7">
       <Link to="/employee/training" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft aria-hidden="true" size={16} /> All training domains</Link>
       <header><p className="text-sm font-semibold text-brand-primary">Employee workspace</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-950">Project Tools</h1><p className="mt-2 text-sm text-slate-600">Expand a subcategory to browse its tools and learning resources.</p></header>
-      <div role="note" className="rounded-lg border border-brand-secondary/40 bg-brand-soft px-4 py-3 text-sm text-slate-700">Project Tools preview. Resource records are presentation data; uploaded files are local to this browser session.</div>
+      <div role="note" className="rounded-lg border border-brand-secondary/40 bg-brand-soft px-4 py-3 text-sm text-slate-700">Tool categories are demonstration content. Manager-uploaded demo videos are shared with employees from private storage.</div>
       {subcategories.length ? (
         <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           {subcategories.map((subcategory) => (
@@ -47,7 +48,7 @@ export function ProjectToolsNavigation({ subcategories, tools }: { subcategories
                       <div className="grid gap-3 border-t border-slate-100 py-4 sm:grid-cols-2 lg:grid-cols-3">
                         {tools.filter((tool) => tool.subcategoryId === subcategory.id).map((tool) => (
                           <Link key={tool.id} to={`/employee/training/project-tools/${subcategory.id}/${tool.id}`} className="group flex min-w-0 items-start gap-3 rounded-lg border border-slate-200 p-4 transition hover:border-brand-secondary hover:bg-brand-soft/40 focus-visible:outline-2 focus-visible:outline-brand-primary">
-                            <Wrench aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-brand-primary" />
+                            <ProjectToolIcon toolId={tool.id} toolName={tool.name} />
                             <span className="min-w-0">
                               <span className="block font-medium text-slate-900 group-hover:text-brand-primary">{tool.name}</span>
                               <span className="mt-1 block text-sm leading-5 text-slate-600">{tool.description}</span>

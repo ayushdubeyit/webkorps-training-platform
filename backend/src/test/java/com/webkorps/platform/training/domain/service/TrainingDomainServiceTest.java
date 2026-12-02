@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -121,6 +122,7 @@ class TrainingDomainServiceTest {
     void deactivatesAndRepeatedDeactivationIsIdempotent() {
         TrainingDomain existing = domain(3L, "Java", null);
         when(repository.findById(3L)).thenReturn(Optional.of(existing));
+        when(repository.save(existing)).thenReturn(existing);
 
         var first = service.deactivateDomain(3L);
         var second = service.deactivateDomain(3L);
@@ -128,7 +130,7 @@ class TrainingDomainServiceTest {
         assertFalse(first.active());
         assertFalse(second.active());
         verify(repository).save(existing);
-        verify(repository).findById(3L);
+        verify(repository, times(2)).findById(3L);
     }
 
     @Test

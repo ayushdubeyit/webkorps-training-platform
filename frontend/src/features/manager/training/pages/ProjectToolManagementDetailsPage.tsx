@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { ArrowLeft, FileText, Film, Plus, Wrench } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, FileText, Film, Plus } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useTrainingPresentation } from '../../../training/hooks/useTrainingPresentation'
 import { trainingDomainPresentationData } from '../../../training/fixtures/trainingLibraryPresentationData'
@@ -8,6 +8,10 @@ import { ProjectToolsConfirmationDialog } from '../components/ProjectToolsConfir
 import { ProjectToolsResourceTable } from '../components/ProjectToolsResourceTable'
 import { TrainingDocumentDetails } from '../components/TrainingDocumentDetails'
 import { TrainingResourceUploadDialog } from '../components/TrainingResourceUploadDialog'
+import { ProjectToolIcon } from '../../../training/components/ProjectToolIcon'
+import { projectToolsApi } from '../../../../services/platformApi'
+import type { ProjectToolDocument, ProjectToolVideo } from '../../../../services/apiTypes'
+import { apiErrorMessage } from '../../../../services/apiError'
 
 export function ProjectToolManagementDetailsPage() {
   const { subcategoryId, toolId } = useParams()
@@ -20,8 +24,24 @@ export function ProjectToolManagementDetailsPage() {
   const [selectedResource, setSelectedResource] = useState<TrainingResource | null>(null)
   const [removingResource, setRemovingResource] = useState<TrainingResource | null>(null)
   const [notice, setNotice] = useState('')
-  const toolResources = tool ? resources.filter((resource) => resource.toolId === tool.id) : []
+  const [savedVideos, setSavedVideos] = useState<TrainingResource[]>([])
+  const [savedDocuments, setSavedDocuments] = useState<TrainingResource[]>([])
+  const [resourceError, setResourceError] = useState('')
+  const toolResources = tool ? [...resources.filter((resource) => resource.toolId === tool.id && resource.type === 'DOCUMENT'), ...savedDocuments, ...savedVideos] : []
   const domain = trainingDomainPresentationData.find((item) => item.id === 'project-tools')
+
+  useEffect(() => {
+    if (!toolId || !tool) return
+    let active = true
+    Promise.all([projectToolsApi.videos(toolId), projectToolsApi.documents(toolId)])
+      .then(([videos, documents]) => {
+        if (!active) return
+        setSavedVideos(videos.map(toTrainingResource))
+        setSavedDocuments(documents.map(toTrainingResource))
+      })
+      .catch((cause) => { if (active) setResourceError(apiErrorMessage(cause)) })
+    return () => { active = false }
+  }, [tool, toolId])
 
   function openUpload(type: TrainingResourceType, resource: TrainingResource | null = null) {
     setResourceType(type)
@@ -29,21 +49,81 @@ export function ProjectToolManagementDetailsPage() {
     setIsUploadOpen(true)
   }
 
-  function saveResource(draft: TrainingResourceFileDraft, replacesId?: string) {
+  async function saveResource(draft: TrainingResourceFileDraft, replacesId?: string, onUploadProgress?: (percent: number) => void) {
     if (!tool || !domain) return 'Choose a valid Project Tool before adding a resource.'
+    const isSavedDocument = Boolean(replacesId && savedDocuments.some((document) => document.id === replacesId))
+    const isPdf = draft.file.type === 'application/pdf' && draft.file.name.toLowerCase().endsWith('.pdf')
+    if (draft.type === 'VIDEO') {
+      try {
+        setResourceError('')
+        const saved = replacesId
+          ? await projectToolsApi.replaceVideo(tool.id, Number(replacesId), draft.file, draft.title, draft.description, onUploadProgress)
+          : await projectToolsApi.uploadVideo(tool.id, draft.file, draft.title, draft.description, onUploadProgress)
+        const mapped = toTrainingResource(saved)
+        setSavedVideos((current) => replacesId
+          ? current.map((video) => video.id === replacesId ? mapped : video)
+          : [mapped, ...current])
+        setNotice(`${draft.title} is saved and available in employee Project Tools.`)
+        setIsUploadOpen(false)
+        setReplacement(null)
+        return null
+      } catch (cause) {
+        const message = apiErrorMessage(cause)
+        setResourceError(message)
+        return message
+      }
+    }
+    if (draft.type === 'DOCUMENT' && isSavedDocument && !isPdf) {
+      return 'A saved Project Tools PDF can only be replaced with another PDF.'
+    }
+    if (draft.type === 'DOCUMENT' && isPdf) {
+      try {
+        setResourceError('')
+        const saved = isSavedDocument
+          ? await projectToolsApi.replaceDocument(tool.id, Number(replacesId), draft.file, draft.title, draft.description, draft.version ?? '1.0', onUploadProgress)
+          : await projectToolsApi.uploadDocument(tool.id, draft.file, draft.title, draft.description, draft.version ?? '1.0', onUploadProgress)
+        const mapped = toTrainingResource(saved)
+        setSavedDocuments((current) => isSavedDocument
+          ? current.map((document) => document.id === replacesId ? mapped : document)
+          : [mapped, ...current])
+        if (replacesId && !isSavedDocument) removeResource(replacesId)
+        setNotice(`${draft.title} is uploaded to private S3 storage and available to employees.`)
+        setIsUploadOpen(false)
+        setReplacement(null)
+        return null
+      } catch (cause) {
+        const message = apiErrorMessage(cause)
+        setResourceError(message)
+        return message
+      }
+    }
     const error = replacesId ? replaceResource(replacesId, draft) : addResource(tool.id, draft)
     if (error) return error
-    setNotice(`${draft.type === 'VIDEO' ? 'Demo video' : 'Document'} is ready in this tab's local preview and is available in employee training.`)
+    setNotice('Document is ready in this tab\'s local preview. It is not shared with other sessions.')
     setReplacement(null)
     return null
   }
 
-  function confirmRemove() {
+  async function confirmRemove() {
     if (!removingResource) return
-    removeResource(removingResource.id)
-    if (selectedResource?.id === removingResource.id) setSelectedResource(null)
-    setNotice(`${removingResource.title} was removed from the local preview.`)
-    setRemovingResource(null)
+    try {
+      if (removingResource.type === 'VIDEO') {
+        await projectToolsApi.deleteVideo(tool?.id ?? '', Number(removingResource.id))
+        setSavedVideos((current) => current.filter((video) => video.id !== removingResource.id))
+        setNotice(`${removingResource.title} was removed from Project Tools.`)
+      } else if (savedDocuments.some((document) => document.id === removingResource.id)) {
+        await projectToolsApi.deleteDocument(tool?.id ?? '', Number(removingResource.id))
+        setSavedDocuments((current) => current.filter((document) => document.id !== removingResource.id))
+        setNotice(`${removingResource.title} was removed from Project Tools and private storage.`)
+      } else {
+        removeResource(removingResource.id)
+        setNotice(`${removingResource.title} was removed from the local preview.`)
+      }
+      if (selectedResource?.id === removingResource.id) setSelectedResource(null)
+      setRemovingResource(null)
+    } catch (cause) {
+      setResourceError(apiErrorMessage(cause))
+    }
   }
 
   if (!subcategory || !tool) {
@@ -58,6 +138,7 @@ export function ProjectToolManagementDetailsPage() {
 
   const documents = toolResources.filter((resource) => resource.type === 'DOCUMENT')
   const videos = toolResources.filter((resource) => resource.type === 'VIDEO')
+  const removingPersistedResource = Boolean(removingResource && (removingResource.type === 'VIDEO' || savedDocuments.some((document) => document.id === removingResource.id)))
   const onView = (resource: TrainingResource) => setSelectedResource(resource)
   const onReplace = (resource: TrainingResource) => openUpload(resource.type, resource)
 
@@ -69,18 +150,27 @@ export function ProjectToolManagementDetailsPage() {
         <span>{subcategory.name}</span><span aria-hidden="true">/</span><span aria-current="page" className="font-medium text-slate-800">{tool.name}</span>
       </nav>
       <header className="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-start sm:p-6">
-        <div className="min-w-0"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-primary"><Wrench aria-hidden="true" size={15} />{subcategory.name}</p><h2 className="mt-2 text-2xl font-semibold text-slate-950">{tool.name}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{tool.description}</p></div>
+        <div className="min-w-0"><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-brand-primary"><ProjectToolIcon toolId={tool.id} toolName={tool.name} />{subcategory.name}</p><h2 className="mt-2 text-2xl font-semibold text-slate-950">{tool.name}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">{tool.description}</p></div>
         <div className="flex flex-wrap gap-2"><button type="button" onClick={() => openUpload('DOCUMENT')} className="inline-flex items-center gap-1.5 rounded-lg border border-brand-primary px-3 py-2 text-sm font-semibold text-brand-primary hover:bg-brand-soft focus-visible:outline-2 focus-visible:outline-brand-primary"><Plus aria-hidden="true" size={16} /> Add document</button>{domain?.supportsVideo && <button type="button" onClick={() => openUpload('VIDEO')} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-primary px-3 py-2 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-brand-primary"><Plus aria-hidden="true" size={16} /> Add demo video</button>}</div>
       </header>
-      <div role="note" className="rounded-lg border border-brand-secondary/40 bg-brand-soft px-4 py-3 text-sm text-slate-700">Files are local previews for this tab's session; no server upload or permanent storage occurs.</div>
+      <div role="note" className="rounded-lg border border-brand-secondary/40 bg-brand-soft px-4 py-3 text-sm text-slate-700">PDF documents and demo videos upload to private S3 storage and are available to employees. DOC and DOCX previews remain local to this tab.</div>
+      {resourceError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{resourceError}</p>}
       {notice && <p role="status" aria-live="polite" className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">{notice}</p>}
       <ResourceSection title="Documents" type="DOCUMENT" icon={<FileText aria-hidden="true" size={18} />} resources={documents} onView={onView} onReplace={onReplace} onRemove={setRemovingResource} />
       <ResourceSection title="Demo Videos" type="VIDEO" icon={<Film aria-hidden="true" size={18} />} resources={videos} onView={onView} onReplace={onReplace} onRemove={setRemovingResource} />
       <TrainingResourceUploadDialog open={isUploadOpen} domain={domain!} type={resourceType} replacement={replacement} onClose={() => { setIsUploadOpen(false); setReplacement(null) }} onSave={saveResource} />
       <TrainingDocumentDetails document={selectedResource} onClose={() => setSelectedResource(null)} />
-      <ProjectToolsConfirmationDialog open={Boolean(removingResource)} title={removingResource ? `Remove ${removingResource.title}?` : ''} description="This removes the resource from the local presentation state and releases its local preview URL. No server data is changed." onClose={() => setRemovingResource(null)} onConfirm={confirmRemove} />
+      <ProjectToolsConfirmationDialog open={Boolean(removingResource)} title={removingResource ? `Remove ${removingResource.title}?` : ''} description={removingPersistedResource ? 'This removes the saved resource metadata and its S3 object so employees can no longer access it.' : 'This removes the resource from the local presentation state and releases its local preview URL. No server data is changed.'} onClose={() => setRemovingResource(null)} onConfirm={confirmRemove} />
     </div>
   )
+}
+
+function toTrainingResource(video: ProjectToolVideo | ProjectToolDocument): TrainingResource {
+  return {
+    id: String(video.id), toolId: video.toolId, type: video.type, title: video.title,
+    description: video.description ?? '', fileName: video.fileName, fileSizeBytes: video.fileSizeBytes,
+    mimeType: video.mimeType, version: video.version, uploadedAt: video.uploadedAt, fileReference: video.fileReference,
+  }
 }
 
 function ResourceSection({ title, type, icon, resources, onView, onReplace, onRemove }: {

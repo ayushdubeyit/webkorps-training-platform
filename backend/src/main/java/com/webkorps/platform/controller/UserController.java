@@ -3,6 +3,8 @@ package com.webkorps.platform.controller;
 
 import com.webkorps.platform.dto.UserResponse;
 import com.webkorps.platform.identity.service.UserService;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,8 +31,12 @@ public class UserController {
 
     @GetMapping("/{id}")
     public ResponseEntity<UserResponse> getUserById(
-            @PathVariable Long id) {
-        return ResponseEntity.ok(userService.getUserResponseById(id));
+            @PathVariable Long id,
+            Authentication authentication) {
+        boolean manager = authentication.getAuthorities()
+                .contains(new SimpleGrantedAuthority("ROLE_MANAGER"));
+        return ResponseEntity.ok(userService.getUserResponseById(
+                id, authentication.getName(), manager));
     }
 
 

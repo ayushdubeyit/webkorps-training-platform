@@ -5,7 +5,7 @@ const feedbackCopy: Record<AuthFeedbackMessage['kind'], string> = {
   pending: 'Your account is awaiting manager approval. Access will be available after approval.',
   rejected: 'This account registration was rejected. Contact your manager for assistance.',
   suspended: 'This account is suspended. Contact your manager for assistance.',
-  'service-unavailable': 'Authentication is not connected yet. Your details have not been sent.',
+  'service-unavailable': 'Authentication service is unavailable. Your details have not been sent.',
   error: 'We could not process that request. Please try again later.',
 }
 

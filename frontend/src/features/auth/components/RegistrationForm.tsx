@@ -48,8 +48,8 @@ export function RegistrationForm({ onSubmit }: RegistrationFormProps) {
         employeeCode: values.employeeCode.trim(),
         department: values.department.trim(),
       })
-    } catch {
-      setFeedback({ kind: 'error' })
+    } catch (error) {
+      setFeedback({ kind: 'error', message: error instanceof Error ? error.message : undefined })
     } finally {
       setIsSubmitting(false)
     }
@@ -65,7 +65,7 @@ export function RegistrationForm({ onSubmit }: RegistrationFormProps) {
       {feedback && <AuthFeedback feedback={feedback} />}
       <TextField id="register-full-name" name="fullName" label="Full name" autoComplete="name" required value={values.fullName} onChange={(value) => update('fullName', value)} error={errors.fullName} />
       <TextField id="register-email" name="email" label="Official email" type="email" autoComplete="email" required value={values.email} onChange={(value) => update('email', value)} error={errors.email} />
-      <TextField id="register-employee-code" name="employeeCode" label="Employee code" autoComplete="off" value={values.employeeCode} onChange={(value) => update('employeeCode', value)} error={errors.employeeCode} />
+      <TextField id="register-employee-code" name="employeeCode" label="Employee code" autoComplete="off" required value={values.employeeCode} onChange={(value) => update('employeeCode', value)} error={errors.employeeCode} />
       <TextField id="register-department" name="department" label="Department" autoComplete="organization-title" required value={values.department} onChange={(value) => update('department', value)} error={errors.department} />
       <PasswordField
         id="register-password"

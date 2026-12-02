@@ -13,7 +13,7 @@ interface TrainingResourceUploadDialogProps {
   type: TrainingResourceType
   replacement: TrainingResource | null
   onClose: () => void
-  onSave: (draft: TrainingResourceFileDraft, replacesResourceId?: string) => string | null
+  onSave: (draft: TrainingResourceFileDraft, replacesResourceId?: string, onUploadProgress?: (percent: number) => void) => string | null | Promise<string | null>
 }
 
 export function TrainingResourceUploadDialog(props: TrainingResourceUploadDialogProps) {
@@ -44,8 +44,12 @@ function TrainingResourceUploadForm({ domain, type, replacement, onClose, onSave
   const [description, setDescription] = useState(replacement?.description ?? '')
   const [version, setVersion] = useState(replacement?.version ?? '1.0')
   const [processingKey, setProcessingKey] = useState<string | null>(null)
-  const isProcessing = useMinimumLoadingDuration(processingKey, 3000)
-  const processingComplete = processingKey !== null && !isProcessing
+  const [isSaving, setIsSaving] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null)
+  const minimumProcessing = useMinimumLoadingDuration(processingKey, 1200)
+  const isProcessing = isSaving || minimumProcessing
+  const processingComplete = processingKey !== null && !minimumProcessing && !isSaving
+  const isS3Upload = type === 'VIDEO' || (type === 'DOCUMENT' && file?.type === 'application/pdf')
 
   useEffect(() => {
     if (!processingKey || isProcessing) return
@@ -75,7 +79,7 @@ function TrainingResourceUploadForm({ domain, type, replacement, onClose, onSave
     setPreviewUrl(URL.createObjectURL(selected))
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError('')
     if (isProcessing || processingComplete) return
@@ -92,23 +96,27 @@ function TrainingResourceUploadForm({ domain, type, replacement, onClose, onSave
       return
     }
     onProcessingChange(true)
+    setIsSaving(true)
+    setUploadProgress(isS3Upload ? 0 : null)
     try {
-      const error = onSave({
+      const error = await onSave({
         type,
         file,
         title: title.trim(),
         description: description.trim(),
         ...(type === 'DOCUMENT' ? { version: version.trim() || '1.0' } : {}),
-      }, replacement?.id)
+      }, replacement?.id, setUploadProgress)
       if (error) {
-        onProcessingChange(false)
         setFormError(error)
         return
       }
       setProcessingKey(`${Date.now()}-${Math.random()}`)
     } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : 'The resource could not be saved.')
+    } finally {
+      setIsSaving(false)
+      setUploadProgress(null)
       onProcessingChange(false)
-      setFormError(cause instanceof Error ? cause.message : 'The local resource preview could not be prepared.')
     }
   }
 
@@ -131,7 +139,7 @@ function TrainingResourceUploadForm({ domain, type, replacement, onClose, onSave
         {file && <p className="text-xs text-slate-600">Selected: <span className="font-medium">{file.name}</span> · {formatFileSize(file.size)}</p>}
       </div>
       {isProcessing && file && <LoadingState message={type === 'VIDEO' ? 'Preparing video preview...' : 'Preparing document preview...'} filename={file.name} size={42} className="min-h-0 rounded-lg bg-brand-soft px-4 py-3" />}
-      {processingComplete && file && <p role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-slate-700">{file.name} is ready in this tab's local Project Tools preview and is available in employee training.</p>}
+      {processingComplete && file && <p role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-slate-700">{isS3Upload ? `${file.name} was uploaded to private storage and saved for employee access.` : `${file.name} is ready in this tab's local Project Tools preview.`}</p>}
       <TextField id="resource-title" label="Resource title" value={title} onChange={setTitle} required disabled={isProcessing || processingComplete} />
       <TextField id="resource-description" label="Description (optional)" value={description} onChange={setDescription} multiline disabled={isProcessing || processingComplete} />
       {type === 'DOCUMENT' && <TextField id="resource-version" label="Version (optional)" value={version} onChange={setVersion} disabled={isProcessing || processingComplete} />}
@@ -143,15 +151,15 @@ function TrainingResourceUploadForm({ domain, type, replacement, onClose, onSave
       )}
       {file && (
         <div role="status" className="rounded-lg border border-brand-secondary/40 bg-brand-soft p-3">
-          <div className="flex items-center justify-between gap-3 text-xs"><span className="font-medium text-slate-800">Local preview readiness</span><span className="font-semibold text-brand-primary">100%</span></div>
-          <div role="progressbar" aria-label="Local resource preview readiness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={100} className="mt-2 h-1.5 overflow-hidden rounded-full bg-white"><div className="h-full w-full rounded-full bg-brand-primary" /></div>
-          <p className="mt-2 text-xs text-slate-600">This file will be available in this browser session only. No server upload was made.</p>
+          <div className="flex items-center justify-between gap-3 text-xs"><span className="font-medium text-slate-800">{isS3Upload ? 'S3 upload progress' : 'Local preview readiness'}</span><span className="font-semibold text-brand-primary">{isS3Upload ? `${uploadProgress ?? 0}%` : '100%'}</span></div>
+          <div role="progressbar" aria-label={isS3Upload ? 'S3 resource upload progress' : 'Local resource preview readiness'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={isS3Upload ? uploadProgress ?? 0 : 100} className="mt-2 h-1.5 overflow-hidden rounded-full bg-white"><div className="h-full bg-brand-primary transition-[width]" style={{ width: `${isS3Upload ? uploadProgress ?? 0 : 100}%` }} /></div>
+          <p className="mt-2 text-xs text-slate-600">{isS3Upload ? 'This file will be saved to private S3 storage and linked to this tool for employees.' : 'DOC and DOCX files remain available in this browser session only.'}</p>
         </div>
       )}
       {formError && <p role="alert" className="text-sm font-medium text-slate-700">{formError}</p>}
       <footer className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" onClick={onClose} disabled={isProcessing} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">{processingComplete ? 'Done' : 'Cancel'}</button>
-        {!processingComplete && <button type="submit" disabled={isChecking || isProcessing || !file} className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-wait disabled:opacity-70"><FileUp aria-hidden="true" size={16} />{isChecking ? 'Checking file…' : replacement ? 'Replace in preview' : 'Add to preview'}</button>}
+        {!processingComplete && <button type="submit" disabled={isChecking || isProcessing || !file} className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 disabled:cursor-wait disabled:opacity-70"><FileUp aria-hidden="true" size={16} />{isChecking ? 'Checking file…' : isSaving ? isS3Upload ? 'Uploading to S3…' : 'Preparing preview…' : type === 'VIDEO' ? replacement ? 'Replace video' : 'Upload video' : isS3Upload ? replacement ? 'Replace PDF' : 'Upload PDF' : replacement ? 'Replace in preview' : 'Add to preview'}</button>}
       </footer>
     </form>
   )

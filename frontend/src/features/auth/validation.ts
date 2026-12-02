@@ -38,7 +38,8 @@ export function validateRegistration(values: RegistrationData): RegistrationErro
   else if (!emailPattern.test(email)) errors.email = 'Enter a valid email address.'
   else if (email.length > 150) errors.email = 'Email must be 150 characters or fewer.'
 
-  if (employeeCode.length > 50) errors.employeeCode = 'Employee code must be 50 characters or fewer.'
+  if (!employeeCode) errors.employeeCode = 'Employee code is required.'
+  else if (employeeCode.length > 50) errors.employeeCode = 'Employee code must be 50 characters or fewer.'
 
   if (!department) errors.department = 'Department is required.'
   else if (department.length > 100) errors.department = 'Department must be 100 characters or fewer.'

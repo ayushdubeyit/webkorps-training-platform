@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ManagerAccountContext, type ManagerAccountValue } from './managerAccountContext'
 import { defaultManagerPreferences, type ManagerPreferences } from './managerPreferences'
+import { useAuth } from '../../auth/AuthProvider'
+import { useNavigate } from 'react-router-dom'
 const preferenceKey = 'webkorps.manager.preferences.v1'
 
 function readPreferences(): ManagerPreferences {
@@ -18,6 +20,8 @@ function readPreferences(): ManagerPreferences {
 }
 
 export function ManagerAccountProvider({ children }: { children: ReactNode }) {
+  const auth = useAuth()
+  const navigate = useNavigate()
   const [preferences, setPreferences] = useState(readPreferences)
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [signOutNotice, setSignOutNotice] = useState(false)
@@ -33,10 +37,10 @@ export function ManagerAccountProvider({ children }: { children: ReactNode }) {
     signOutOpen,
     requestSignOut: () => { setSignOutNotice(false); setSignOutOpen(true) },
     closeSignOut: () => setSignOutOpen(false),
-    confirmSignOut: () => { setSignOutOpen(false); setSignOutNotice(true) },
+    confirmSignOut: () => { setSignOutOpen(false); auth.logout(); navigate('/login', { replace: true }) },
     signOutNotice,
     clearSignOutNotice: () => setSignOutNotice(false),
-  }), [preferences, signOutOpen, signOutNotice])
+  }), [preferences, signOutOpen, signOutNotice, auth, navigate])
 
   return <ManagerAccountContext.Provider value={value}>{children}<SignOutDialog value={value} /></ManagerAccountContext.Provider>
 }
@@ -53,7 +57,7 @@ function SignOutDialog({ value }: { value: ManagerAccountValue }) {
       <div className="p-6 sm:p-7">
         <h2 id="manager-signout-title" className="text-xl font-semibold">Sign out?</h2>
         <p id="manager-signout-description" className="mt-2 text-sm leading-6 text-slate-600">Are you sure you want to sign out of your manager account?</p>
-        <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-3 text-sm leading-5 text-amber-900">Authentication is not connected in this preview. Sign out is unavailable, and no session will be changed.</p>
+        <p className="mt-4 text-sm leading-5 text-slate-600">You will be signed out of this browser session.</p>
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={value.closeSignOut} className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Cancel</button>
           <button type="button" onClick={value.confirmSignOut} className="rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary">Sign Out</button>

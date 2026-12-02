@@ -11,15 +11,17 @@ import com.webkorps.platform.training.module.entity.TrainingModuleFile;
 import com.webkorps.platform.training.module.entity.TrainingModuleStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest
 @ActiveProfiles("training-domain-test")
@@ -57,6 +59,23 @@ class TrainingModuleRepositoryIntegrationTest {
         fileRepository.saveAndFlush(first);
         TrainingModuleFile duplicate = file(module, manager, "a".repeat(64));
         assertThrows(DataIntegrityViolationException.class, () -> fileRepository.saveAndFlush(duplicate));
+    }
+
+    @Test
+    void unfilteredPublishedModulesIncludeDomainlessTechnologyModules() {
+        String suffix = UUID.randomUUID().toString();
+        User manager = userRepository.saveAndFlush(user("domainless-module-manager-" + suffix + "@example.com"));
+        TrainingModule module = new TrainingModule();
+        module.setCreatedBy(manager);
+        module.setTitle("React " + suffix);
+        module.setStatus(TrainingModuleStatus.PUBLISHED);
+        module = moduleRepository.saveAndFlush(module);
+
+        var page = moduleRepository.findModules(
+                TrainingModuleStatus.PUBLISHED, null, null, PageRequest.of(0, 20));
+
+        Long expectedModuleId = module.getId();
+        assertTrue(page.getContent().stream().anyMatch(item -> item.getId().equals(expectedModuleId)));
     }
 
     private User user(String email) {
