@@ -31,5 +31,16 @@ pipeline {
             }
         }
 
+        stage('Backend Unit Tests') {
+            steps {
+                echo 'Running backend unit tests...'
+
+                dir('backend') {
+                    sh 'mvn -B test'
+                }
+
+                echo 'Backend tests completed!'
+            }
+        }
     }
 }
