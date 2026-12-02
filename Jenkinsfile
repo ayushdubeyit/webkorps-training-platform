@@ -196,27 +196,30 @@ pipeline {
                 echo 'Frontend build completed!'
             }
         }
-    }
 
-    stage('Docker Image Build') {
-        steps {
-            echo 'Building WTP Docker images...'
+        stage('Docker Image Build') {
+            steps {
+                echo 'Building WTP Docker images...'
 
-            sh '''
-                set -e
+                sh '''
+                    set -e
 
-                docker build \
-                    -t wtp-backend:${BUILD_NUMBER} \
-                    ./backend
+                    docker build \
+                        -t wtp-backend:${BUILD_NUMBER} \
+                        ./backend
 
-                docker build \
-                    -t wtp-frontend:${BUILD_NUMBER} \
-                    ./frontend
-            '''
+                    docker build \
+                        -t wtp-frontend:${BUILD_NUMBER} \
+                        ./frontend
+                '''
 
-            echo 'Both Docker images built successfully!'
+                echo 'Both Docker images built successfully!'
+            }
         }
     }
+
+
+
 
     post {
         always {
