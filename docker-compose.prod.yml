@@ -1,0 +1,78 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${PROD_MYSQL_DATABASE:?Set PROD_MYSQL_DATABASE in .env.prod}
+      MYSQL_USER: ${PROD_MYSQL_USER:?Set PROD_MYSQL_USER in .env.prod}
+      MYSQL_PASSWORD: ${PROD_MYSQL_PASSWORD:?Set PROD_MYSQL_PASSWORD in .env.prod}
+      MYSQL_ROOT_PASSWORD: ${PROD_MYSQL_ROOT_PASSWORD:?Set PROD_MYSQL_ROOT_PASSWORD in .env.prod}
+    volumes:
+      - wtp-prod-mysql-data:/var/lib/mysql
+    networks:
+      - wtp-private
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  wtp-backend:
+    image: 756536536458.dkr.ecr.us-east-1.amazonaws.com/wtp-backend:${PROD_IMAGE_TAG:?Set PROD_IMAGE_TAG in .env.prod}
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${PROD_MYSQL_DATABASE:?Set PROD_MYSQL_DATABASE in .env.prod}
+      MYSQL_USER: ${PROD_MYSQL_USER:?Set PROD_MYSQL_USER in .env.prod}
+      MYSQL_PASSWORD: ${PROD_MYSQL_PASSWORD:?Set PROD_MYSQL_PASSWORD in .env.prod}
+      JWT_SECRET: ${PROD_JWT_SECRET:?Set PROD_JWT_SECRET in .env.prod}
+      JWT_EXPIRATION_MS: ${PROD_JWT_EXPIRATION_MS:-86400000}
+      BOOTSTRAP_MANAGER_NAME: ${PROD_BOOTSTRAP_MANAGER_NAME:?Set PROD_BOOTSTRAP_MANAGER_NAME in .env.prod}
+      BOOTSTRAP_MANAGER_EMAIL: ${PROD_BOOTSTRAP_MANAGER_EMAIL:?Set PROD_BOOTSTRAP_MANAGER_EMAIL in .env.prod}
+      BOOTSTRAP_MANAGER_PASSWORD: ${PROD_BOOTSTRAP_MANAGER_PASSWORD:?Set PROD_BOOTSTRAP_MANAGER_PASSWORD in .env.prod}
+      APP_CORS_ALLOWED_ORIGINS: ${PROD_APP_CORS_ALLOWED_ORIGINS:?Set PROD_APP_CORS_ALLOWED_ORIGINS in .env.prod}
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: INFO
+      AWS_REGION: ap-south-1
+      AWS_S3_BUCKET_NAME: webkorps-training-pdfs-ayush-2026-756536536458-ap-south-1-an
+      TRAINING_FILE_STORAGE_PATH: /app/data/training-files
+    volumes:
+      - wtp-prod-training-files:/app/data/training-files
+    networks:
+      - wtp-private
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+    restart: unless-stopped
+
+  wtp-frontend:
+    image: 756536536458.dkr.ecr.us-east-1.amazonaws.com/wtp-frontend:${PROD_IMAGE_TAG:?Set PROD_IMAGE_TAG in .env.prod}
+    ports:
+      - "80:80"
+    networks:
+      - wtp-private
+    depends_on:
+      wtp-backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  wtp-private:
+    driver: bridge
+
+volumes:
+  wtp-prod-mysql-data:
+  wtp-prod-training-files:
