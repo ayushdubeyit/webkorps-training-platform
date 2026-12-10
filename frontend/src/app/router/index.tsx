@@ -27,6 +27,9 @@ import { EmployeeProfilePage as EmployeePortalProfilePage } from '../../features
 import { EmployeeTrackerPage } from '../../features/employee/tracker/EmployeeTrackerPage'
 import { RequireAuth } from './RequireAuth'
 import { ManagerTasksPage } from '../../features/manager/tasks/pages/ManagerTasksPage'
+import { EmployeeTrackerDetailPage } from '../../features/employee/tracker/EmployeeTrackerDetailPage'
+import { ManagerTrainingMonitoringPage } from '../../features/manager/training-tracker/ManagerTrainingMonitoringPage'
+import { ManagerTrainingTrackerDetailPage } from '../../features/manager/training-tracker/ManagerTrainingTrackerDetailPage'
 
 export const router = createBrowserRouter([
   {
@@ -49,6 +52,8 @@ export const router = createBrowserRouter([
       { path: 'employees/:employeeId', element: <EmployeeProfilePage /> },
       { path: 'employees/:employeeId/assign-task', element: <AssignEmployeeTaskPage /> },
       { path: 'tasks', element: <ManagerTasksPage /> },
+      { path: 'training-monitoring', element: <ManagerTrainingMonitoringPage /> },
+      { path: 'training-monitoring/:enrollmentId', element: <ManagerTrainingTrackerDetailPage /> },
       { path: 'approvals', element: <EmployeeApprovalsPage /> },
       {
         path: 'training',
@@ -69,6 +74,7 @@ export const router = createBrowserRouter([
       { index: true, element: <EmployeeDashboardPage /> },
       { path: 'profile', element: <EmployeePortalProfilePage /> },
       { path: 'tracker', element: <EmployeeTrackerPage /> },
+      { path: 'tracker/:enrollmentId', element: <EmployeeTrackerDetailPage /> },
       { path: 'my-tasks', element: <EmployeeMyTasksPage /> },
       { path: 'training', element: <TrainingModulesPage /> },
       { path: 'training/project-tools', element: <ProjectToolsPage /> },

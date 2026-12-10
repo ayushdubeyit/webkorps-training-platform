@@ -7,6 +7,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import com.webkorps.platform.tracker.service.InvalidTrackerOperationException;
+import com.webkorps.platform.tracker.service.TrainingTrackerService.DuplicateDailyLogException;
+import com.webkorps.platform.tracker.service.TrainingTrackerService.DuplicateEnrollmentException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -66,6 +70,26 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({InvalidTrainingFileException.class, IllegalArgumentException.class})
     public ResponseEntity<ApiError> handleInvalidUpload(RuntimeException ex) {
         ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(InvalidTrackerOperationException.class)
+    public ResponseEntity<ApiError> handleInvalidTrackerOperation(InvalidTrackerOperationException ex) {
+        ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", ex.getMessage());
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler({DuplicateEnrollmentException.class, DuplicateDailyLogException.class})
+    public ResponseEntity<ApiError> handleTrackerConflict(RuntimeException ex) {
+        ApiError error = new ApiError(HttpStatus.CONFLICT.value(), "Conflict", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidationFailure(MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getDefaultMessage()).findFirst().orElse("Request validation failed");
+        ApiError error = new ApiError(HttpStatus.BAD_REQUEST.value(), "Bad Request", message);
         return ResponseEntity.badRequest().body(error);
     }
 

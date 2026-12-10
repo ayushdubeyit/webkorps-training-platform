@@ -15,6 +15,9 @@ import type {
   TrainingDomain,
   TrainingFile,
   TrainingModule,
+  TrainingEnrollment,
+  TrainingDailyLog,
+  TrackerRemark,
   UserRecord,
 } from './apiTypes'
 
@@ -108,6 +111,25 @@ export const taskApi = {
     (await apiClient.patch<Task>(`/manager/tasks/${id}`, request)).data,
   assign: async (id: number, employeeIds: number[]) =>
     (await apiClient.post<Task>(`/manager/tasks/${id}/assign`, { employeeIds })).data,
+}
+
+export const trainingTrackerApi = {
+  start: async (moduleId: number, request: { startDate: string; targetEndDate: string }) =>
+    (await apiClient.post<TrainingEnrollment>(`/modules/${moduleId}/enrollments`, request)).data,
+  myEnrollments: async () => (await apiClient.get<TrainingEnrollment[]>('/employee/enrollments')).data,
+  myEnrollment: async (id: number) => (await apiClient.get<TrainingEnrollment>(`/employee/enrollments/${id}`)).data,
+  myLogs: async (id: number) => (await apiClient.get<TrainingDailyLog[]>(`/employee/enrollments/${id}/logs`)).data,
+  createLog: async (id: number, request: Omit<TrainingDailyLog, 'id' | 'logDate' | 'dayNumber' | 'submittedAt' | 'updatedAt' | 'editable' | 'remarks'>) =>
+    (await apiClient.post<TrainingDailyLog>(`/employee/enrollments/${id}/logs`, request)).data,
+  updateLog: async (enrollmentId: number, logId: number, request: Omit<TrainingDailyLog, 'id' | 'logDate' | 'dayNumber' | 'submittedAt' | 'updatedAt' | 'editable' | 'remarks'>) =>
+    (await apiClient.put<TrainingDailyLog>(`/employee/enrollments/${enrollmentId}/logs/${logId}`, request)).data,
+  complete: async (id: number) => (await apiClient.patch<TrainingEnrollment>(`/employee/enrollments/${id}/complete`)).data,
+  managerEnrollments: async (params: { page?: number; size?: number; employeeId?: number; moduleId?: number; status?: string; fromDate?: string; toDate?: string } = {}) =>
+    (await apiClient.get<PageResponse<TrainingEnrollment>>('/manager/training/enrollments', { params })).data,
+  managerEnrollment: async (id: number) => (await apiClient.get<TrainingEnrollment>(`/manager/training/enrollments/${id}`)).data,
+  managerLogs: async (id: number) => (await apiClient.get<TrainingDailyLog[]>(`/manager/training/enrollments/${id}/logs`)).data,
+  addRemark: async (logId: number, remark: string) =>
+    (await apiClient.post<TrackerRemark>(`/manager/training/logs/${logId}/remarks`, { remark })).data,
 }
 
 export const projectToolsApi = {

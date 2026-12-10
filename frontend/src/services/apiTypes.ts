@@ -97,6 +97,54 @@ export interface TrainingFile {
   createdAt: string
 }
 
+export type EnrollmentStatus = 'IN_PROGRESS' | 'COMPLETED' | 'PAUSED'
+export type TrainingWorkStatus = 'BENCH' | 'DEPLOYED'
+
+export interface TrainingEnrollment {
+  id: number
+  employeeId: number
+  employeeName: string
+  employeeEmail: string
+  employeeCode: string | null
+  department: string | null
+  jobTitle: string | null
+  moduleId: number
+  moduleName: string
+  startDate: string
+  targetEndDate: string
+  status: EnrollmentStatus
+  workStatus: TrainingWorkStatus | null
+  dailyUpdateCount: number
+  lastUpdateDate: string | null
+  missingDailyUpdate: boolean
+  overdue: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TrackerRemark {
+  id: number
+  managerId: number
+  managerName: string
+  remark: string
+  createdAt: string
+}
+
+export interface TrainingDailyLog {
+  id: number
+  logDate: string
+  dayNumber: number
+  topicsCovered: string
+  learningSummary: string
+  hoursWorked: number
+  workStatus: TrainingWorkStatus | null
+  blockers: string | null
+  submittedAt: string
+  updatedAt: string
+  editable: boolean
+  remarks: TrackerRemark[]
+}
+
 export interface ProjectToolVideo {
   id: number
   toolId: string
