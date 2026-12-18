@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, House, ListTodo, LogOut, Menu, UserRound, Wrench, X } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, House, ListTodo, LogOut, Menu, Newspaper, UserRound, Wrench, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import iconLogo from '../../assets/brand/webkorps_icon.png'
 import { employeePresentationIdentity } from '../../features/tasks/employeePresentationIdentity'
@@ -13,6 +13,7 @@ const employeeNavigation = [
   { label: 'Project Tools', to: '/employee/training/project-tools', icon: Wrench, end: false },
   { label: 'Tasks', to: '/employee/my-tasks', icon: ListTodo, end: true },
   { label: 'Tracker', to: '/employee/tracker', icon: ChartNoAxesColumnIncreasing, end: true },
+  { label: 'US Pulse', to: '/employee/us-pulse', icon: Newspaper, end: true },
 ]
 
 export function EmployeeLayout() {

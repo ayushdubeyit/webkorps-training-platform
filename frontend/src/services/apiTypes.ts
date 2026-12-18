@@ -157,3 +157,64 @@ export interface Task {
   updatedAt: string
   assignments: TaskAssignee[]
 }
+
+export interface UsPulseCity {
+  id: number
+  cityKey: string
+  displayName: string
+  latitude: number
+  longitude: number
+  timeZone: string
+  currentTime: string
+  indiaTime: string
+}
+
+export type UsPulseCategory = 'CORPORATE' | 'TECHNOLOGY' | 'WEATHER' | 'EMERGENCIES' | 'TIME_ZONES' | 'CORPORATE_CULTURE' | 'QUIZZES'
+export interface UsPulseItem {
+  id: number
+  category: UsPulseCategory
+  headline: string
+  summary: string
+  relatedCompany: string | null
+  sourceName: string
+  sourceUrl: string
+  externalKey: string
+  cityId: number | null
+  cityName: string | null
+  severity: string | null
+  issuedAt: string | null
+  expiresAt: string | null
+  publishedAt: string | null
+  retrievedAt: string
+  detailsJson: string | null
+  bookmarked: boolean
+  stale: boolean
+}
+export interface UsPulseQuizOption { id: number; optionText: string }
+export interface UsPulseQuizQuestion {
+  id: number
+  category: string
+  difficulty: string
+  questionText: string
+  options: UsPulseQuizOption[]
+}
+export interface UsPulseQuizResult {
+  attemptId: number
+  questionId: number
+  correct: boolean
+  scorePercentage: number
+  correctAnswers: number
+  totalQuestions: number
+  explanation: string
+  correctOptionIds: number[]
+  attemptedAt: string
+}
+export interface UsPulseQuizAttemptHistory {
+  attemptId: number
+  questionId: number
+  category: string
+  questionText: string
+  correct: boolean
+  selectedOptionIds: number[]
+  attemptedAt: string
+}

@@ -27,6 +27,7 @@ import { EmployeeProfilePage as EmployeePortalProfilePage } from '../../features
 import { EmployeeTrackerPage } from '../../features/employee/tracker/EmployeeTrackerPage'
 import { RequireAuth } from './RequireAuth'
 import { ManagerTasksPage } from '../../features/manager/tasks/pages/ManagerTasksPage'
+import { UsPulsePage } from '../../features/uspulse/pages/UsPulsePage'
 
 export const router = createBrowserRouter([
   {
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
       { path: 'employees/:employeeId', element: <EmployeeProfilePage /> },
       { path: 'employees/:employeeId/assign-task', element: <AssignEmployeeTaskPage /> },
       { path: 'tasks', element: <ManagerTasksPage /> },
+      { path: 'us-pulse', element: <UsPulsePage /> },
       { path: 'approvals', element: <EmployeeApprovalsPage /> },
       {
         path: 'training',
@@ -69,6 +71,7 @@ export const router = createBrowserRouter([
       { index: true, element: <EmployeeDashboardPage /> },
       { path: 'profile', element: <EmployeePortalProfilePage /> },
       { path: 'tracker', element: <EmployeeTrackerPage /> },
+      { path: 'us-pulse', element: <UsPulsePage /> },
       { path: 'my-tasks', element: <EmployeeMyTasksPage /> },
       { path: 'training', element: <TrainingModulesPage /> },
       { path: 'training/project-tools', element: <ProjectToolsPage /> },
