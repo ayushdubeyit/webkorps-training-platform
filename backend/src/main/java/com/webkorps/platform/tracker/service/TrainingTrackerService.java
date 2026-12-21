@@ -14,6 +14,7 @@ import com.webkorps.platform.tracker.repository.*;
 import com.webkorps.platform.training.module.entity.TrainingModule;
 import com.webkorps.platform.training.module.entity.TrainingModuleStatus;
 import com.webkorps.platform.training.module.repository.TrainingModuleRepository;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -132,7 +133,8 @@ public class TrainingTrackerService {
         try {
             return toLog(logRepository.saveAndFlush(log), enrollment);
         } catch (DataIntegrityViolationException ex) {
-            throw new DuplicateDailyLogException();
+            if (isDailyLogDuplicate(ex)) throw new DuplicateDailyLogException();
+            throw ex;
         }
     }
 
@@ -277,6 +279,19 @@ public class TrainingTrackerService {
     }
 
     private LocalDate today() { return LocalDate.now(clock.withZone(BUSINESS_ZONE)); }
+
+    private boolean isDailyLogDuplicate(DataIntegrityViolationException exception) {
+        Throwable cause = exception;
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException constraintViolation) {
+                String constraintName = constraintViolation.getConstraintName();
+                return constraintName != null && constraintName.replace("`", "").replace("\"", "")
+                        .toLowerCase(java.util.Locale.ROOT).endsWith("uk_module_daily_logs_enrollment_date");
+            }
+            cause = cause.getCause();
+        }
+        return false;
+    }
 
     private Pageable pageRequest(int page, int size) {
         if (page < 0 || size < 1 || size > 100) {

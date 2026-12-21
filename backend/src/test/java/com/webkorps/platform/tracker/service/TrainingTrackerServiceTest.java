@@ -15,6 +15,8 @@ import com.webkorps.platform.tracker.repository.ModuleDailyLogRepository;
 import com.webkorps.platform.tracker.repository.ModuleEnrollmentRepository;
 import com.webkorps.platform.tracker.repository.ModuleTrackerRemarkRepository;
 import com.webkorps.platform.training.module.repository.TrainingModuleRepository;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -125,6 +127,29 @@ class TrainingTrackerServiceTest {
 
         org.junit.jupiter.api.Assertions.assertEquals(TODAY, response.logDate());
         verify(logRepository).findByEnrollmentIdAndLogDate(23L, TODAY);
+    }
+
+    @Test
+    void reportsDatabaseRaceOnDailyLogUniqueConstraintAsDuplicate() {
+        ConstraintViolationException violation = mock(ConstraintViolationException.class);
+        when(violation.getConstraintName()).thenReturn("uk_module_daily_logs_enrollment_date");
+        when(enrollmentRepository.findLockedById(23L)).thenReturn(Optional.of(enrollment));
+        when(logRepository.findByEnrollmentIdAndLogDate(23L, TODAY)).thenReturn(Optional.empty());
+        when(logRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate", violation));
+
+        assertThrows(TrainingTrackerService.DuplicateDailyLogException.class,
+                () -> service.createLog(23L, validLog(), EMPLOYEE_EMAIL));
+    }
+
+    @Test
+    void doesNotMisreportOtherDatabaseConstraintFailuresAsDuplicateEntries() {
+        DataIntegrityViolationException failure = new DataIntegrityViolationException("column constraint failed");
+        when(enrollmentRepository.findLockedById(23L)).thenReturn(Optional.of(enrollment));
+        when(logRepository.findByEnrollmentIdAndLogDate(23L, TODAY)).thenReturn(Optional.empty());
+        when(logRepository.saveAndFlush(any())).thenThrow(failure);
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.createLog(23L, validLog(), EMPLOYEE_EMAIL));
     }
 
     @Test
