@@ -19,6 +19,11 @@ import type {
   TrainingDailyLog,
   TrackerRemark,
   UserRecord,
+  UsPulseCity,
+  UsPulseItem,
+  UsPulseQuizQuestion,
+  UsPulseQuizResult,
+  UsPulseQuizAttemptHistory,
 } from './apiTypes'
 
 export const authApi = {
@@ -181,4 +186,19 @@ export const projectToolsApi = {
   deleteDocument: async (toolId: string, documentId: number) => {
     await apiClient.delete(`/manager/project-tools/${encodeURIComponent(toolId)}/documents/${documentId}`)
   },
+}
+
+export const usPulseApi = {
+  cities: async () => (await apiClient.get<UsPulseCity[]>('/us-pulse/cities')).data,
+  feed: async (params: { category?: string; cityId?: number; bookmarked?: boolean; page?: number; size?: number } = {}, signal?: AbortSignal) =>
+    (await apiClient.get<PageResponse<UsPulseItem>>('/us-pulse/feed', { params, signal })).data,
+  bookmark: async (id: number) => { await apiClient.post(`/us-pulse/bookmarks/${id}`) },
+  removeBookmark: async (id: number) => { await apiClient.delete(`/us-pulse/bookmarks/${id}`) },
+  dailyQuiz: async () => (await apiClient.get<UsPulseQuizQuestion>('/us-pulse/quizzes/daily')).data,
+  quizzes: async (params: { category?: string; page?: number; size?: number } = {}) =>
+    (await apiClient.get<PageResponse<UsPulseQuizQuestion>>('/us-pulse/quizzes', { params })).data,
+  attemptQuiz: async (questionId: number, optionIds: number[]) =>
+    (await apiClient.post<UsPulseQuizResult>(`/us-pulse/quizzes/${questionId}/attempts`, { optionIds })).data,
+  quizHistory: async (params: { page?: number; size?: number } = {}) =>
+    (await apiClient.get<PageResponse<UsPulseQuizAttemptHistory>>('/us-pulse/quizzes/attempts', { params })).data,
 }

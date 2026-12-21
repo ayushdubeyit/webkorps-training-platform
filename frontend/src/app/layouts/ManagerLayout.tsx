@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardCheck, ListTodo, LogOut, Menu, Settings, UserRound, Users, X } from 'lucide-react'
+import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, ClipboardCheck, ListTodo, LogOut, Menu, Newspaper, Settings, UserRound, Users, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import iconLogo from '../../assets/brand/webkorps_icon.png'
 import { ManagerAccountProvider } from '../../features/manager/account/managerAccount'
@@ -13,6 +13,7 @@ const managerNavigation = [
   { label: 'Tasks', to: '/manager/tasks', icon: ListTodo, end: true },
   { label: 'Training Monitoring', to: '/manager/training-monitoring', icon: ChartNoAxesColumnIncreasing, end: false },
   { label: 'Modules', to: '/manager/training', icon: BookOpen, end: false },
+  { label: 'US Pulse', to: '/manager/us-pulse', icon: Newspaper, end: true },
   { label: 'Settings', to: '/manager/settings', icon: Settings, end: true },
 ]
 
