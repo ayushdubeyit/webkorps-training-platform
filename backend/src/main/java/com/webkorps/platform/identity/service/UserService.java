@@ -7,6 +7,8 @@ import com.webkorps.platform.identity.entity.User;
 import com.webkorps.platform.identity.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -41,10 +43,18 @@ public class UserService {
     }
 
 
-    public UserResponse getUserResponseById(Long id) {
+    public UserResponse getUserResponseById(Long id, String requesterEmail, boolean manager) {
         User user = userRepository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found with ID: " + id));
+
+        boolean self = user.getEmail().equalsIgnoreCase(requesterEmail);
+        boolean authorizedManagerLookup = manager
+                && user.getRole() == com.webkorps.platform.identity.entity.enums.UserRole.EMPLOYEE;
+        if (!self && !authorizedManagerLookup) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN, "You may only access your own profile");
+        }
 
         return new UserResponse(
                 user.getId(),
