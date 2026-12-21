@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Save } from 'lucide-react'
+import { AlertCircle, ArrowLeft, CheckCircle2, Save, X } from 'lucide-react'
 import { trainingTrackerApi } from '../../../services/platformApi'
 import type { TrainingDailyLog, TrainingEnrollment } from '../../../services/apiTypes'
 import { apiErrorMessage } from '../../../services/apiError'
 import { TrackerBadge, WorkStatusBadge } from './EmployeeTrackerPage'
+
+type TrackerToast = { kind: 'success' | 'error'; title: string; message?: string }
 
 export function EmployeeTrackerDetailPage() {
   const { enrollmentId } = useParams()
@@ -16,7 +18,14 @@ export function EmployeeTrackerDetailPage() {
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
   const [reload, setReload] = useState(0)
+  const [toast, setToast] = useState<TrackerToast | null>(null)
   const todayLog = useMemo(() => logs.find((log) => log.editable), [logs])
+
+  useEffect(() => {
+    if (!toast) return
+    const timeout = window.setTimeout(() => setToast(null), 4500)
+    return () => window.clearTimeout(timeout)
+  }, [toast])
 
   useEffect(() => {
     let active = true
@@ -41,8 +50,22 @@ export function EmployeeTrackerDetailPage() {
     try {
       if (todayLog) await trainingTrackerApi.updateLog(id, todayLog.id, request)
       else await trainingTrackerApi.createLog(id, request)
-      setNotice('Daily progress saved.'); setReload((n) => n + 1)
-    } catch (cause) { setError(apiErrorMessage(cause)) } finally { setSaving(false) }
+      setNotice('Daily progress saved.')
+      setToast({ kind: 'success', title: 'Updated! Keep going 🚀' })
+      setReload((n) => n + 1)
+    } catch (cause) {
+      const message = apiErrorMessage(cause)
+      const duplicateToday = /already been submitted for today|already received for today|daily progress entry already exists/i.test(message)
+      const displayMessage = duplicateToday
+        ? 'Uh! Your entry is already received for today.'
+        : message
+      setError(displayMessage)
+      setToast({
+        kind: 'error',
+        title: displayMessage,
+        message: duplicateToday ? 'Your daily update is already on file. Refresh the tracker to view it.' : message,
+      })
+    } finally { setSaving(false) }
   }
 
   async function complete() {
@@ -53,6 +76,11 @@ export function EmployeeTrackerDetailPage() {
   }
 
   return <div className="mx-auto max-w-7xl space-y-6">
+    {toast && <div className={`fixed right-4 top-4 z-[100] flex w-[min(26rem,calc(100vw-2rem))] items-start gap-3 rounded-xl border-l-4 bg-white p-4 shadow-xl ${toast.kind === 'success' ? 'border-emerald-500' : 'border-amber-500'}`} role={toast.kind === 'error' ? 'alert' : 'status'} aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}>
+      <span className={`mt-0.5 shrink-0 ${toast.kind === 'success' ? 'text-emerald-600' : 'text-amber-600'}`}>{toast.kind === 'success' ? <CheckCircle2 size={21} aria-hidden="true" /> : <AlertCircle size={21} aria-hidden="true" />}</span>
+      <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{toast.title}</p>{toast.message && <p className="mt-1 text-xs leading-5 text-slate-600">{toast.message}</p>}</div>
+      <button type="button" onClick={() => setToast(null)} aria-label="Dismiss notification" className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={16} aria-hidden="true" /></button>
+    </div>}
     <Link to="/employee/tracker" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"><ArrowLeft size={16} /> My trackers</Link>
     {error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
     {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
